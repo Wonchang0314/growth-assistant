@@ -113,6 +113,13 @@
       "when": 1795709815766,
       "tag": "0015_reset_curriculum",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797034887828,
+      "tag": "0016_reset_design_curriculum",
+      "breakpoints": true
     }
   ]
 }

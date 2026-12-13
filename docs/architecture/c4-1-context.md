@@ -4,7 +4,7 @@ growth-assistant와 사용자, 외부 시스템의 관계.
 
 ```mermaid
 flowchart TB
-    user["👤 사용자<br/>(회계·업무 도메인을 공부하는 한 사람)"]
+    user["👤 사용자<br/>(소프트웨어 설계 판단을 공부하는 한 사람)"]
     ga["growth-assistant<br/>개인 AI 어시스턴트<br/>(튜터 모듈)"]
     desktop["Claude Desktop<br/>(로컬 stdio, 원격이 안 될 때만)"]
     claude["Claude<br/>(구독, claude CLI)<br/>+ 웹 검색"]
@@ -26,7 +26,7 @@ flowchart TB
 
 | 요소 | 역할 |
 |---|---|
-| 사용자 | 유일한 사용자. 지금은 회계·업무 도메인 커리큘럼을 공부한다(ADR-0042). Claude 앱(웹·Desktop·모바일)에서 원격 커넥터로 상호작용한다 (ADR-0018·0035) |
+| 사용자 | 유일한 사용자. 지금은 소프트웨어 설계 판단 커리큘럼을 공부한다(ADR-0044). Claude 앱(웹·Desktop·모바일)에서 원격 커넥터로 상호작용한다 (ADR-0018·0035) |
 | Claude Desktop (로컬 stdio) | 1단계에서 쓴 로컬 연결. 2026-10-20부터 Desktop도 원격 커넥터를 쓰고, 원격이 안 될 때만 stdio로 대신 붙인다 |
 | Claude | Claude 앱은 대화를, `claude` CLI는 대화 밖 작업(출제·검증, CLI로 돌릴 때 경험 추출)을 맡는다. 상태는 없다 |
 | Notion | 과거 경험의 유일한 원천. 읽기만 한다 (ADR-0023). 2026-11-27부터 수집을 꺼 두어 서버가 읽지 않고, `npm run sync`를 손으로 돌릴 때만 읽는다 (ADR-0042) |

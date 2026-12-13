@@ -55,18 +55,7 @@ describe('loadSeed (src/core/knowledge/seed)', () => {
   it('저장소의 시드 파일은 검증을 통과한다', () => {
     const loaded = loadSeed();
 
-    expect(loaded.tracks.map((t) => t.key).sort()).toEqual([
-      'accounting',
-      'control',
-      'industry',
-      'inventory',
-      'manufacturing',
-      'receivable',
-      'sales',
-      'trade',
-    ]);
-    expect(loaded.concepts.length).toBeGreaterThan(100);
-    // 숫자로 읽히는 별칭(K-IFRS 1115)이 문자열로 남아 있어야 한다.
-    expect(loaded.concepts.flatMap((c) => c.aliases)).toContain('1115');
+    expect(loaded.tracks.map((t) => t.key)).toEqual(['design']);
+    expect(loaded.concepts.length).toBeGreaterThan(40);
   });
 });
