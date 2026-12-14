@@ -7,7 +7,7 @@ type AuthEnv = Pick<
   | 'GOOGLE_OAUTH_CLIENT_ID'
   | 'GOOGLE_OAUTH_CLIENT_SECRET'
   | 'OAUTH_ALLOWED_EMAILS'
-  | 'OAUTH_CLIENT_ID_HOSTS'
+  | 'OAUTH_CLIENT_IDS'
 >;
 
 /**
@@ -28,7 +28,7 @@ export class AuthSettings {
     publicBaseUrl: string,
     readonly google: { readonly clientId: string; readonly clientSecret: string },
     readonly allowedEmails: readonly string[],
-    readonly clientIdHosts: readonly string[],
+    readonly clientIds: readonly string[],
   ) {
     this.issuer = publicBaseUrl;
     this.mcpUrl = `${publicBaseUrl}/mcp`;
@@ -42,6 +42,6 @@ export class AuthSettings {
       throw new Error(
         'HTTP 진입점에는 PUBLIC_BASE_URL, GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET, OAUTH_ALLOWED_EMAILS가 모두 있어야 한다 (.env.example)',
       );
-    return new AuthSettings(base, { clientId, clientSecret }, env.OAUTH_ALLOWED_EMAILS, env.OAUTH_CLIENT_ID_HOSTS);
+    return new AuthSettings(base, { clientId, clientSecret }, env.OAUTH_ALLOWED_EMAILS, env.OAUTH_CLIENT_IDS);
   }
 }

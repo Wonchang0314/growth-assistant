@@ -37,7 +37,7 @@ import { TokenService } from './token.service.js';
           GOOGLE_OAUTH_CLIENT_ID: config.get('GOOGLE_OAUTH_CLIENT_ID', { infer: true }),
           GOOGLE_OAUTH_CLIENT_SECRET: config.get('GOOGLE_OAUTH_CLIENT_SECRET', { infer: true }),
           OAUTH_ALLOWED_EMAILS: config.get('OAUTH_ALLOWED_EMAILS', { infer: true }),
-          OAUTH_CLIENT_ID_HOSTS: config.get('OAUTH_CLIENT_ID_HOSTS', { infer: true }),
+          OAUTH_CLIENT_IDS: config.get('OAUTH_CLIENT_IDS', { infer: true }),
         }),
     },
     { provide: ClientMetadataSource, useClass: HttpClientMetadataSource },

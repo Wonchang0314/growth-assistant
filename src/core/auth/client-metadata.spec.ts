@@ -12,21 +12,20 @@ const document = (overrides: Record<string, unknown> = {}) => ({
 });
 
 describe('parseClientIdUrl', () => {
-  it('허용 호스트의 https URL을 받는다', () => {
-    expect(parseClientIdUrl(CLIENT_ID, ['claude.ai']).href).toBe(CLIENT_ID);
+  it('허용 목록에 있는 client_id를 받는다', () => {
+    expect(parseClientIdUrl(CLIENT_ID, [CLIENT_ID]).href).toBe(CLIENT_ID);
   });
 
   it.each([
-    ['허용하지 않는 호스트', 'https://evil.example/oauth/client'],
-    ['허용 호스트의 하위 도메인', 'https://evil.claude.ai/oauth/client'],
-    ['http', 'http://claude.ai/oauth/client'],
-    ['포트', 'https://claude.ai:8443/oauth/client'],
-    ['사용자 정보', 'https://user@claude.ai/oauth/client'],
-    ['fragment', 'https://claude.ai/oauth/client#x'],
-    ['경로 없음', 'https://claude.ai/'],
+    ['다른 호스트', 'https://evil.example/oauth/client-metadata'],
+    ['같은 호스트의 다른 경로', 'https://claude.ai/oauth/other'],
+    ['쿼리를 붙인 것', `${CLIENT_ID}?x=1`],
+    ['fragment를 붙인 것', `${CLIENT_ID}#x`],
+    ['http', 'http://claude.ai/oauth/client-metadata'],
+    ['포트', 'https://claude.ai:443/oauth/client-metadata'],
     ['URL이 아님', 'claude'],
   ])('%s는 거절한다', (_, clientId) => {
-    expect(() => parseClientIdUrl(clientId, ['claude.ai'])).toThrow(/허용하지 않는 client_id/);
+    expect(() => parseClientIdUrl(clientId, [CLIENT_ID])).toThrow(/허용하지 않는 client_id/);
   });
 });
 

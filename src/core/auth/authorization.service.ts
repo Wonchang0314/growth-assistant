@@ -135,11 +135,11 @@ export class AuthorizationService {
     return this.clientRedirect(request.redirectUri, request.clientState, { code });
   }
 
-  /** client_id가 허용 호스트의 CIMD 문서이고 redirect_uri가 그 문서에 있는지. */
+  /** client_id가 허용 목록의 CIMD 문서이고 redirect_uri가 그 문서에 있는지. */
   private async verifyClient(clientId: string, redirectUri: string): Promise<VerifiedClient> {
     let url: URL;
     try {
-      url = parseClientIdUrl(clientId, this.settings.clientIdHosts);
+      url = parseClientIdUrl(clientId, this.settings.clientIds);
     } catch (e) {
       this.logger.warn(`허용하지 않는 client_id: ${clientId}`);
       throw e;

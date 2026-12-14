@@ -24,22 +24,12 @@ export interface VerifiedClient {
 }
 
 /**
- * `client_id` 파라미터를 문서를 가져와도 되는 URL로 읽는다. 허용 호스트의 https URL만 받아
- * 내부망이나 아무 주소로 요청을 보내게 하는 SSRF를 막는다(ADR-0035). 사용자 정보·포트·fragment가 있으면 거절한다.
+ * `client_id` 파라미터를 문서를 가져와도 되는 URL로 읽는다. 허용 목록과 글자 그대로 같은 값만 받는다(ADR-0045).
+ * 인증 없는 요청이 내부망이나 허용 호스트의 아무 경로로 요청을 보내게 하지 못한다.
  */
-export function parseClientIdUrl(clientId: string, allowedHosts: readonly string[]): URL {
-  const url = URL.parse(clientId);
-  if (
-    url?.protocol !== 'https:' ||
-    !allowedHosts.includes(url.hostname) ||
-    url.port !== '' ||
-    url.username !== '' ||
-    url.password !== '' ||
-    url.hash !== '' ||
-    url.pathname === '/'
-  )
-    throw new AuthorizeError(400, `허용하지 않는 client_id다: ${clientId}`);
-  return url;
+export function parseClientIdUrl(clientId: string, allowedClientIds: readonly string[]): URL {
+  if (!allowedClientIds.includes(clientId)) throw new AuthorizeError(400, `허용하지 않는 client_id다: ${clientId}`);
+  return new URL(clientId);
 }
 
 /**

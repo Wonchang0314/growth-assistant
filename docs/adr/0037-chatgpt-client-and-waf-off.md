@@ -1,6 +1,6 @@
 # ADR-0037: ChatGPT도 같은 원격 커넥터로 받고, WAF IP 제한은 끈다
 
-- 상태: 채택
+- 상태: 일부 대체됨(0045: CIMD 허용 호스트 대신 정확한 client_id URL 목록)
 - 날짜: 2026-10-20
 - ADR-0035의 "`/mcp`·`/token`은 Anthropic 외부 요청 대역에서만 받는다(WAF)"와 "CIMD 허용 호스트는 `claude.ai`"를 바꾼다. 나머지(터널, OAuth 2.1 CIMD, 구글 로그인·허용 이메일, 동의 화면)는 그대로다.
 

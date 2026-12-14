@@ -7,7 +7,11 @@ import { GoogleLogin } from '../src/core/auth/google-login.js';
 import { Clock } from '../src/core/clock/clock.js';
 import { AdminNotifier } from '../src/core/logging/admin-notifier.js';
 import { FakeAdminNotifier } from './fakes/fake-admin-notifier.js';
-import { FakeClientMetadataSource } from './fakes/fake-client-metadata-source.js';
+import {
+  FakeClientMetadataSource,
+  TEST_CLIENT,
+  TEST_UNREACHABLE_CLIENT_ID,
+} from './fakes/fake-client-metadata-source.js';
 import { FakeGoogleLogin } from './fakes/fake-google-login.js';
 
 /** HTTP 앱 테스트의 공개 주소. 실제로 띄운 주소(127.0.0.1:임의 포트)와 달라도 된다(터널 뒤와 같다). */
@@ -38,6 +42,7 @@ export async function createMcpHttpApp(
   vi.stubEnv('GOOGLE_OAUTH_CLIENT_ID', 'test-google-client');
   vi.stubEnv('GOOGLE_OAUTH_CLIENT_SECRET', 'test-google-secret');
   vi.stubEnv('OAUTH_ALLOWED_EMAILS', TEST_ALLOWED_EMAIL);
+  vi.stubEnv('OAUTH_CLIENT_IDS', [TEST_CLIENT.clientId, TEST_UNREACHABLE_CLIENT_ID].join(','));
   const module = await compileMcpRoot(
     clock,
     async () => (await import('../src/mcp-http-app.module.js')).McpHttpAppModule,
