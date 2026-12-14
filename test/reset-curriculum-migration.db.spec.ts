@@ -50,8 +50,8 @@ const oldSeed: ConceptSeed = {
   concepts: [concept('인덱스', 'database', ['B-트리']), concept('B-트리', 'database')],
 };
 const newSeed: ConceptSeed = {
-  tracks: [{ key: 'accounting', name: '회계 원리와 결산', weight: 0.2, description: '회계' }],
-  concepts: [concept('선수금', 'accounting', ['매출 인식']), concept('매출 인식', 'accounting')],
+  tracks: [{ key: 'design', name: '소프트웨어 설계 판단', weight: 1, description: '설계' }],
+  concepts: [concept('사가', 'design', ['결과적 일관성']), concept('결과적 일관성', 'design')],
 };
 
 /** 옛 커리큘럼의 학습 상태와 Notion 경험. ID는 TRUNCATE … RESTART IDENTITY 뒤라 모두 1부터다(개념 1 = 인덱스). */
@@ -143,7 +143,11 @@ async function insertOldData() {
 
 afterAll(() => testDb.close());
 
-describe('0015 마이그레이션 (ADR-0042)', () => {
+// 커리큘럼을 바꿀 때마다 같은 초기화 마이그레이션을 하나씩 더한다.
+describe.each([
+  ['0015_reset_curriculum.sql', 'ADR-0042'],
+  ['0016_reset_design_curriculum.sql', 'ADR-0044'],
+])('%s (%s)', (file) => {
   it('학습 상태와 개념·트랙을 지우고 Notion 원문·경험 카드·판단 사례·출제 지침은 남겨, 새 시드를 적재할 수 있게 한다', async () => {
     await testDb.truncateAll();
     await insertOldData();
@@ -154,7 +158,7 @@ describe('0015 마이그레이션 (ADR-0042)', () => {
     await expect(concepts.applySeed(newSeed, now)).rejects.toThrow();
 
     // 테스트 DB에는 이미 적용됐으므로, 옛 데이터를 넣은 뒤 다시 돌려 효과를 본다.
-    await testDb.rerunMigration('0015_reset_curriculum.sql');
+    await testDb.rerunMigration(file);
 
     expect(await counts(tables)).toEqual({ ...before, ...Object.fromEntries(RESET.map((t) => [t, 0])) });
 

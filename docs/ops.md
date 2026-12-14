@@ -60,7 +60,7 @@ Mac mini M4 한 대에서 운영한다 ([ADR-0010](adr/0010-local-mac-hosting.md
 | 마이그레이션만 적용 | `npm run db:migrate` (작업 트리의 `.env` 기준) |
 | 시드 개념만 적재 | `npm run db:seed` (작업 트리의 `.env` 기준). 시드 YAML을 고친 뒤. 개념은 이름으로 찾아 트랙·별칭·설명을 고치고, 승인 상태는 건드리지 않으며, 시드 개념끼리의 관계는 YAML대로 맞추고, YAML에서 빠진 시드 개념(관계 포함)과 트랙은 지운다. 학습 기록이 연결된 개념을 지우려 하면 적재 전체가 취소된다 |
 | Notion 동기화 | **꺼 둠(ADR-0042).** 새벽 작업은 하지 않고 `sync_now`·`sync_status` 도구도 등록하지 않는다. 필요하면 손으로 `npm run sync` (작업 트리의 `.env` 기준, `NOTION_TOKEN`과 `NOTION_ROOT_IDS`가 필요하다). 처음 실행은 백필이라 20분 남짓 걸리고, 그 뒤로는 Notion 수정 시각이 바뀐 문서만 읽는다. 실패한 문서는 다음 실행이 다시 읽는다 |
-| 경험 카드 추출 | `npm run extract` (작업 트리의 `.env` 기준). 동기화한 뒤 아직 뽑지 않았거나 실패한 문서마다 `claude -p`(Sonnet)를 한 번 부른다. 구독 사용량을 쓰므로 `-- --limit 5`로 나눠 돌릴 수 있고, 한도에 걸리면 남은 문서를 그대로 두고 멈춘다. 프롬프트를 고친 뒤 특정 문서를 다시 뽑으려면 `-- --ids 3,7`. 추출이 만든 승인 대기 개념은 Desktop에서 "승인 대기 개념 보여줘"로 검토한다(`list_pending_concepts`, `review_concept`). 지금 시드 트랙은 회계·업무 도메인이라(ADR-0042) 개발 문서를 추출하면 엉뚱한 트랙의 승인 대기 개념이 생긴다 |
+| 경험 카드 추출 | `npm run extract` (작업 트리의 `.env` 기준). 동기화한 뒤 아직 뽑지 않았거나 실패한 문서마다 `claude -p`(Sonnet)를 한 번 부른다. 구독 사용량을 쓰므로 `-- --limit 5`로 나눠 돌릴 수 있고, 한도에 걸리면 남은 문서를 그대로 두고 멈춘다. 프롬프트를 고친 뒤 특정 문서를 다시 뽑으려면 `-- --ids 3,7`. 추출이 만든 승인 대기 개념은 Desktop에서 "승인 대기 개념 보여줘"로 검토한다(`list_pending_concepts`, `review_concept`). 지금 시드 트랙은 설계 판단 하나라(ADR-0044) 개발 문서를 추출하면 설계와 상관없는 개념(언어 문법, 도구 사용법)도 이 트랙의 승인 대기 개념으로 생긴다 |
 | 판단 사례 추상화 | `npm run abstract` (작업 트리의 `.env` 기준). 새벽 작업은 돌리지 않고 이 명령으로만 돈다. 판단 사례는 지금 문제로 내지 않고, 검토 도구(`list_pending_cases`, `review_case`)도 등록하지 않는다(ADR-0038·0042). 경험 카드를 40장씩 선별(Sonnet)하고, 판단이 분명한 카드마다 치환(Sonnet)·패턴 게이트·독립 검증(Opus)을 거쳐 `decision_case`에 저장한다. 경험 사례가 두 번 다 걸리면 가정 사례(Sonnet)·정답을 숨긴 풀이 검증(Opus)으로 폴백하고, 그것도 걸리면 PENDING으로 둔다(ADR-0026). 사용량이 크므로 `-- --limit 10`으로 나눠 돌리고, 프롬프트를 고친 뒤 특정 카드를 다시 하려면 `-- --ids 3,7`(경험 카드 id). 한도에 걸리면 남은 카드를 두고 멈춘다 |
 | MCP 로그 보기 | `tail -F <LOG_DIR>/mcp/current.log` (`LOG_DIR`를 주지 않았으면 Claude Desktop의 MCP 로그에 남는다). 상시 실행 서버는 `tail -F ~/.growth-assistant/logs/mcp-http/current.log` |
 | 상시 실행 서버 상태·재시작 | 아래 "상시 실행" |
@@ -223,3 +223,5 @@ docker compose exec -T postgres pg_dump -U growth growth | gzip > ~/growth-$(dat
 복원: `gunzip -c <파일> | docker compose exec -T postgres psql -U growth growth` (빈 DB에서).
 
 **`0015_reset_curriculum` 배포 전 (ADR-0042):** 이 마이그레이션은 학습 기록·숙련도·문제·풀이·하루 계획·개념 그래프·트랙을 지운다. 배포 직전에 위 명령으로 꼭 백업하고, 지금 출제 지침(`docker compose exec postgres psql -U growth growth -c "SELECT value FROM app_setting WHERE key = 'quiz.guideline'"`, 마이그레이션이 지우지 않는다)에 개발에만 맞는 규칙이 있으면 지울지 정한다. 이 백업을 운영 DB에 복원한 뒤 마이그레이션을 돌리면(배포 포함) 0015가 다시 지우므로, 옛 데이터를 보려면 임시 컨테이너에 복원한다. 배포 뒤 Claude 프로젝트 지침도 `docs/claude-project-instructions.md` 본문으로 다시 붙여 넣는다.
+
+**`0016_reset_design_curriculum` 배포 전 (ADR-0044):** 0015와 같은 테이블을 같은 순서로 지운다(회계·업무 도메인의 학습 기록·숙련도·문제가 지워진다). 위와 똑같이 배포 직전에 백업하고, 출제 지침에 회계에만 맞는 규칙이 있으면 지울지 정하고, 배포 뒤 Claude 프로젝트 지침을 다시 붙여 넣는다. 복원한 백업에 마이그레이션을 돌리면 0016이 다시 지우는 것도 같다.

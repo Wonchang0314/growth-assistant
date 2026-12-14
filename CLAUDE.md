@@ -1,6 +1,6 @@
 # growth-assistant
 
-사용자가 공부하는 분야의 학습 기록과 개념 그래프를 기억하고, 약점 보완과 다음 학습을 이끄는 개인 AI 어시스턴트. 지금 커리큘럼은 회계·업무 도메인이다(ADR-0042). Notion 경험 수집은 꺼 두었다(코드·데이터는 남김). 첫 모듈은 튜터(퀴즈·간격 반복·튜터링 대화·먼저 말 걸기)이고, Claude 앱에 붙이는 MCP 서버로 쓴다. LLM은 Claude 구독(Claude 앱, `claude -p` CLI)으로만 쓰고 API 키는 쓰지 않는다.
+사용자가 공부하는 분야의 학습 기록과 개념 그래프를 기억하고, 약점 보완과 다음 학습을 이끄는 개인 AI 어시스턴트. 지금 커리큘럼은 소프트웨어 설계 판단이다(ADR-0044). Notion 경험 수집은 꺼 두었다(코드·데이터는 남김). 첫 모듈은 튜터(퀴즈·간격 반복·튜터링 대화·먼저 말 걸기)이고, Claude 앱에 붙이는 MCP 서버로 쓴다. LLM은 Claude 구독(Claude 앱, `claude -p` CLI)으로만 쓰고 API 키는 쓰지 않는다.
 
 ## 기술 스택
 
@@ -31,7 +31,7 @@ src/
 │   ├── mcp              # MCP 서버, @McpTool() 처리기 탐색·등록, /mcp 컨트롤러(Streamable HTTP)
 │   ├── llm              # ClaudeClient, ClaudeCliClient, 프롬프트, 호출 로그
 │   ├── memory           # 원문 문서·청크, 경험 카드(STAR+L), 판단 사례(회사 맥락을 걷어낸 버전, ADR-0021)
-│   ├── knowledge        # 트랙 8개(회계·채권채무·영업유통·구매재고·무역외환·생산제조·기준정보통제·산업별, ADR-0042), 개념 그래프, 시드 개념(seed/<트랙>.yaml)
+│   ├── knowledge        # 트랙(지금은 소프트웨어 설계 판단 `design` 하나, ADR-0044), 개념 그래프, 시드 개념(seed/<트랙>.yaml)
 │   ├── ingestion        # Notion 수집, 증분 동기화, 경험 카드 추출, 수집 파이프라인(동기화→추출), 개념 검토 MCP 도구. 수집은 꺼 두어 새벽 작업이 돌리지 않고, 수집 상태·바로 동기화·판단 사례 검토 도구는 등록하지 않는다(ADR-0042, CLI로만)
 │   ├── scheduler        # 매일 예약 작업(@ScheduledJob()), 실행 기록(scheduled_job), 놓친 실행 따라잡기, DB advisory 잠금. 스케줄러는 HTTP 진입점에서만 켠다
 │   └── setting          # 실행 중 정해지는 키-값 설정 (app_setting)

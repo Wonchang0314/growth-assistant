@@ -9,7 +9,7 @@ import { type ContextConcept, StudyNoteService } from '../study-note.service.js'
 import { experienceHeading } from './experience-text.js';
 
 const input = z.object({
-  topic: z.string().trim().min(1).max(200).describe('사용자가 배우거나 묻는 주제. 예: "가용재고 계산"'),
+  topic: z.string().trim().min(1).max(200).describe('사용자가 배우거나 묻는 주제. 예: "모듈 경계 나누기"'),
 });
 
 @McpTool()

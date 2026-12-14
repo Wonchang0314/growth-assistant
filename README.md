@@ -11,7 +11,7 @@
 - `get_weakness`: 트랙별 약점과 근본 원인 후보를 본다
 - `update_quiz_guideline`: 출제 지침에 규칙을 더하거나 뺀다
 
-개념 그래프는 회계·업무 도메인 커리큘럼(트랙 8개: 회계 원리와 결산, 채권·채무와 여신, 영업·유통 채널, 구매·재고·물류, 무역·외환, 생산·제조, 기준정보와 내부통제, 산업별 업무)으로 시드한다([ADR-0042](docs/adr/0042-domain-curriculum-reset.md)). Notion 경험 수집(`npm run sync`·`extract`·`abstract`)은 꺼 두었고 코드와 데이터는 남겼다. 진행 상태는 [로드맵](docs/roadmap.md)을 본다.
+개념 그래프는 소프트웨어 설계 판단 커리큘럼(트랙 `design` 하나: 판단의 기초, 모듈과 경계, 데이터와 일관성, 통합과 신뢰성, 확장과 성능, 변경과 진화, 코드 수준 설계)으로 시드한다([ADR-0044](docs/adr/0044-design-judgment-curriculum.md)). Notion 경험 수집(`npm run sync`·`extract`·`abstract`)은 꺼 두었고 코드와 데이터는 남겼다. 진행 상태는 [로드맵](docs/roadmap.md)을 본다.
 
 ## 개발
 
