@@ -5,6 +5,8 @@ export const TEST_CLIENT = {
   clientId: 'https://claude.ai/oauth/test-client-metadata',
   redirectUri: 'https://claude.ai/api/mcp/auth_callback',
 } as const;
+/** 허용 목록에는 있지만 문서를 가져올 수 없는 client_id. */
+export const TEST_UNREACHABLE_CLIENT_ID = 'https://claude.ai/oauth/missing';
 
 /** 네트워크 없이 CIMD 문서를 준다. [documents]에 없는 URL은 가져오지 못한 것으로 던진다. */
 export class FakeClientMetadataSource extends ClientMetadataSource {

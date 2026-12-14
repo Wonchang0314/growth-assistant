@@ -3,7 +3,11 @@ import type { INestApplication } from '@nestjs/common';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { connectTestDb } from './db/test-db.js';
 import { FakeAdminNotifier } from './fakes/fake-admin-notifier.js';
-import { FakeClientMetadataSource, TEST_CLIENT } from './fakes/fake-client-metadata-source.js';
+import {
+  FakeClientMetadataSource,
+  TEST_CLIENT,
+  TEST_UNREACHABLE_CLIENT_ID,
+} from './fakes/fake-client-metadata-source.js';
 import { FakeGoogleLogin } from './fakes/fake-google-login.js';
 import { FixedClock } from './fakes/fixed-clock.js';
 import { createMcpHttpApp, TEST_ALLOWED_EMAIL, TEST_MCP_URL, TEST_PUBLIC_BASE_URL } from './mcp-app.js';
@@ -146,12 +150,21 @@ describe('②~④ 로그인과 동의', () => {
     ['허용하지 않는 호스트의 client_id', { client_id: 'https://evil.example/oauth/client' }],
     ['https가 아닌 client_id', { client_id: 'http://claude.ai/oauth/test-client-metadata' }],
     ['CIMD 문서에 없는 redirect_uri', { redirect_uri: 'https://evil.example/callback' }],
-    ['가져올 수 없는 CIMD 문서', { client_id: 'https://claude.ai/oauth/missing' }],
+    ['가져올 수 없는 CIMD 문서', { client_id: TEST_UNREACHABLE_CLIENT_ID }],
   ])('%s면 클라이언트로 돌려보내지 않고 400 오류 화면이다', async (_, params) => {
     const res = await authorize(baseUrl, params);
 
     expect(res.status).toBe(400);
     expect(res.headers.get('location')).toBeNull();
+  });
+
+  it('허용 목록에 없는 client_id는 같은 호스트여도 문서를 가져오지 않고 거절한다', async () => {
+    const clientId = 'https://claude.ai/oauth/other';
+
+    const res = await authorize(baseUrl, { client_id: clientId });
+
+    expect(res.status).toBe(400);
+    expect(clients.fetched).not.toContain(clientId);
   });
 
   it('클라이언트를 확인한 뒤의 잘못된 요청은 redirect_uri로 오류를 돌려준다', async () => {

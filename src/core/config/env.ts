@@ -24,8 +24,17 @@ const envSchema = z.object({
   GOOGLE_OAUTH_CLIENT_SECRET: z.string().min(1).optional(),
   /** 로그인을 허용할 구글 이메일 (쉼표 구분, 대소문자 무시). */
   OAUTH_ALLOWED_EMAILS: commaList().transform((list) => list.map((e) => e.toLowerCase())),
-  /** CIMD `client_id` URL로 받을 호스트 (쉼표 구분). 이 호스트의 https 문서만 가져온다(SSRF 방지). */
-  OAUTH_CLIENT_ID_HOSTS: commaList('claude.ai,chatgpt.com'),
+  /**
+   * 받을 CIMD `client_id` URL (쉼표 구분, ADR-0045). 글자 그대로 같은 값만 받고 그 문서만 가져온다.
+   * 호스트만 보면 그 호스트의 아무 경로로나 요청을 보내게 할 수 있다.
+   */
+  OAUTH_CLIENT_IDS: commaList(
+    [
+      'https://claude.ai/oauth/mcp-oauth-client-metadata', // Claude 앱(웹·Desktop·모바일)
+      'https://claude.ai/oauth/claude-code-client-metadata', // Claude Code
+      'https://chatgpt.com/oauth/client.json', // ChatGPT
+    ].join(','),
+  ).pipe(z.array(z.url({ protocol: /^https$/ }))),
 
   // 운영 알림 (core/logging). 토픽이 없으면 로그만 남긴다.
   /** ntfy 토픽 이름. 아는 사람은 누구나 구독·발행할 수 있으니 추측하기 어렵게 짓고 비밀로 둔다. */

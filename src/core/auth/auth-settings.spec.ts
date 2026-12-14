@@ -19,8 +19,16 @@ describe('AuthSettings', () => {
       resourceMetadataUrl: 'https://mcp.seok.app/.well-known/oauth-protected-resource/mcp',
       googleRedirectUri: 'https://mcp.seok.app/oauth/google/callback',
       allowedEmails: ['me@example.com'],
-      clientIdHosts: ['claude.ai', 'chatgpt.com'],
+      clientIds: [
+        'https://claude.ai/oauth/mcp-oauth-client-metadata',
+        'https://claude.ai/oauth/claude-code-client-metadata',
+        'https://chatgpt.com/oauth/client.json',
+      ],
     });
+  });
+
+  it('client_id 목록에 https URL이 아닌 값이 있으면 시작하지 않는다', () => {
+    expect(() => validateEnv({ ...env, OAUTH_CLIENT_IDS: 'claude.ai' })).toThrow(/OAUTH_CLIENT_IDS/);
   });
 
   it.each(['PUBLIC_BASE_URL', 'GOOGLE_OAUTH_CLIENT_ID', 'GOOGLE_OAUTH_CLIENT_SECRET', 'OAUTH_ALLOWED_EMAILS'])(
