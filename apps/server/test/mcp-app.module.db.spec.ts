@@ -91,34 +91,15 @@ describe('McpAppModule (MCP 클라이언트로 도구 호출)', () => {
       'get_review_set',
       'get_weakness',
       'list_pending_concepts',
-      'ping_game_server',
       'record_study_note',
       'report_question',
       'review_concept',
       'submit_answer',
-      'try_game_view',
       'update_quiz_guideline',
     ]);
     for (const [, name] of STUDY_INSTRUCTIONS.matchAll(/`([a-z]+(?:_[a-z]+)+)`/g)) expect(names).toContain(name);
     expect(tools.find((t) => t.name === 'get_learning_context')?.annotations?.readOnlyHint).toBe(true);
     expect(tools.find((t) => t.name === 'record_study_note')?.annotations?.readOnlyHint).toBe(false);
-  });
-
-  it('게임 화면 시험: try_game_view는 화면과 진입점을 달고, 화면 전용 ping_game_server는 서버 시각을 돌려준다', async () => {
-    const { tools } = await client.listTools();
-    const uri = 'ui://growth-assistant/game-spike.html';
-    const view = await client.readResource({ uri });
-    const pong = await client.callTool({ name: 'ping_game_server', arguments: { sentAt: 1 } });
-    const bad = await client.callTool({ name: 'ping_game_server', arguments: {} });
-
-    expect(tools.find((t) => t.name === 'try_game_view')?._meta).toMatchObject({
-      ui: { resourceUri: uri },
-      'openai/ui': { entrypoints: [{ type: 'global' }] },
-    });
-    expect(tools.find((t) => t.name === 'ping_game_server')?._meta).toMatchObject({ ui: { visibility: ['app'] } });
-    expect(JSON.stringify(view.contents[0])).toContain('ping_game_server');
-    expect(pong.structuredContent).toEqual({ sentAt: 1, serverTime: clock.now().toISOString() });
-    expect(bad.isError).toBe(true);
   });
 
   it('get_review_set은 정답 없이 문제를 복습 카드(ui://)와 글로 내고, submit_answer가 채점해 다음 복습일을 알려 준다', async () => {

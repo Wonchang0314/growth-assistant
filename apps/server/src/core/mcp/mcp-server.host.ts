@@ -51,7 +51,6 @@ export class McpServerHost implements OnModuleInit {
     );
     for (const tool of this.tools.values()) {
       const config = {
-        ...(tool.view?.entryTitle && { title: tool.view.entryTitle }),
         description: tool.description,
         inputSchema: tool.inputSchema,
         annotations: { readOnlyHint: tool.readOnly, destructiveHint: false, openWorldHint: false },
@@ -106,13 +105,10 @@ export class McpServerHost implements OnModuleInit {
   }
 }
 
-/** MCP Apps 메타데이터: 화면 리소스, 화면 전용 여부, Artifacts 페이지 진입점. 화면도 화면 전용도 아니면 없다. */
+/** MCP Apps 메타데이터: 화면 리소스와 화면 전용 여부. 화면도 화면 전용도 아니면 없다. */
 function appMeta({ view, appOnly }: McpToolHandler) {
   if (!view && !appOnly) return undefined;
-  return {
-    ui: { ...(view && { resourceUri: view.uri }), ...(appOnly && { visibility: ['app' as const] }) },
-    ...(view?.entryTitle && { 'openai/ui': { entrypoints: [{ type: 'global' }] } }),
-  };
+  return { ui: { ...(view && { resourceUri: view.uri }), ...(appOnly && { visibility: ['app' as const] }) } };
 }
 
 /** 예외 메시지와 원인(cause). Drizzle의 "Failed query" 오류는 DB 연결 실패 같은 실제 원인을 cause에 둔다. */

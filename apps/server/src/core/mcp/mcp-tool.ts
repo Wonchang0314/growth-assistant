@@ -31,11 +31,6 @@ export interface McpToolView {
   /** 리소스 목록에 보이는 이름. */
   readonly name: string;
   readonly html: string;
-  /**
-   * 있으면 Claude 앱 Artifacts 페이지에 이 제목(60자 이하)의 타일(global 진입점)을 둔다. 도구 title로도 쓴다.
-   * 타일에서 열면 대화 없이 인자 `{}`로 부르므로 입력은 모두 선택이어야 한다.
-   */
-  readonly entryTitle?: string;
 }
 
 export interface McpToolResult {

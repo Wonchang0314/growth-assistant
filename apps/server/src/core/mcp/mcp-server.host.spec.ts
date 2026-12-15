@@ -40,13 +40,6 @@ class EchoCardTool extends EchoTool {
 
 @McpTool()
 @Injectable()
-class EchoEntryTool extends EchoTool {
-  override readonly name = 'echo_entry';
-  readonly view = { uri: 'ui://test/entry.html', name: '단어 앱', html: '<p>앱</p>', entryTitle: '단어 앱' } as const;
-}
-
-@McpTool()
-@Injectable()
 class EchoAppOnlyTool extends EchoTool {
   override readonly name = 'echo_app_only';
   readonly appOnly = true;
@@ -153,15 +146,11 @@ describe('McpServerHost', () => {
     ]);
   });
 
-  it('진입점 제목이 있는 화면은 Artifacts 페이지 진입점을, 화면 전용 도구는 visibility app을 단다', async () => {
-    const client = await connect([EchoEntryTool, EchoAppOnlyTool]);
+  it('화면 전용 도구는 visibility app을 단다', async () => {
+    const client = await connect([EchoAppOnlyTool]);
 
     const { tools } = await client.listTools();
 
-    expect(tools.find((t) => t.name === 'echo_entry')).toMatchObject({
-      title: '단어 앱',
-      _meta: { ui: { resourceUri: 'ui://test/entry.html' }, 'openai/ui': { entrypoints: [{ type: 'global' }] } },
-    });
     expect(tools.find((t) => t.name === 'echo_app_only')?._meta).toEqual({ ui: { visibility: ['app'] } });
   });
 

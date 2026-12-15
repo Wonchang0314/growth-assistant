@@ -35,7 +35,6 @@ npm workspaces 모노레포다(ADR-0046). 워크스페이스는 `apps/server`와
 
 ```
 apps/server/src/
-├── game                 # 데이터 모델링 학습 게임(ADR-0047). 지금은 아이폰 MCP Apps 시험 도구(try_game_view, 화면 전용 ping_game_server)뿐이고 확인 뒤 지운다
 ├── core                 # 여러 기능 모듈이 공유하는 기반
 │   ├── auth             # OAuth 2.1 인가 서버(메타데이터, /authorize, 구글 로그인·동의 화면, /token)와 /mcp Bearer 검사 (HTTP 진입점, ADR-0035)
 │   ├── clock            # 현재 시각 포트 (테스트에서 고정)
