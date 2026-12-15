@@ -33,6 +33,24 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // ADR-0046: game-core는 서버와 브라우저 양쪽에서 그대로 돈다. 허용하는 라이브러리는 zod뿐이다.
+    files: ['packages/game-core/src/**/*.ts'],
+    ignores: ['**/*.spec.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^(?!zod$)[^./]',
+              message: 'game-core는 zod 말고 다른 라이브러리·Node 내장 모듈을 쓰지 않는다 (ADR-0046)',
+            },
+          ],
+        },
+      ],
+    },
+  },
   // ADR-0020: quiz 모듈 안의 레이어 의존 방향. presentation → application → domain, infrastructure → application·domain.
   quizLayer(
     'domain',
