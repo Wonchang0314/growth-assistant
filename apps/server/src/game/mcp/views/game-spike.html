@@ -1,0 +1,980 @@
+<!doctype html>
+<!--
+  try_game_view의 MCP Apps 화면(게임 화면 시험, ADR-0047). 아이폰 Claude 앱에서 문서로 확인하지 못한 동작을 직접 본다.
+  inline 카드(크기·잘림) → 탭하면 전체 화면(requestDisplayMode) → 가짜 턴 카드(요구사항 접힘, 원형 체크, 하단 바)
+  → "확정"은 화면에서 서버 도구(ping_game_server, callServerTool)를 불러 왕복 시간을 잰다.
+  잰 값은 화면 아래 "시험 결과"에 그대로 보이고, 호스트가 지원하면 ui/update-model-context로 Claude에게도 남긴다.
+  review-card.html처럼 SDK 없이 같은 프로토콜(JSON-RPC 2.0 over postMessage, 2026-01-26)을 직접 쓴다. 내용은 가짜 데이터다.
+-->
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>게임 화면 시험</title>
+    <style>
+      /* 호스트 변수(hostContext.styles)를 먼저 쓰고, 없으면 시안 v2의 기본값. 우리가 더하는 색은 accent(주 버튼)와 tint(누를 수 있음·선택됨)뿐이다. */
+      :root {
+        --bg: var(--color-background-tertiary, light-dark(#f5f4ed, #262624));
+        --surface: var(--color-background-primary, light-dark(#ffffff, #30302e));
+        --surface-muted: var(--color-background-secondary, light-dark(#f0eee6, #3a3936));
+        --fg: var(--color-text-primary, light-dark(#141413, #faf9f5));
+        --fg-2: var(--color-text-secondary, light-dark(#65645e, #b7b5a9));
+        --fg-3: var(--color-text-tertiary, light-dark(#86857f, #8f8d85));
+        --line: var(--color-border-tertiary, light-dark(rgb(31 30 29 / 13%), rgb(222 220 209 / 15%)));
+        --accent-fill: #ad5233;
+        --on-accent: #ffffff;
+        --tint: light-dark(#2563c4, #6ea2ff);
+        --tint-soft: light-dark(rgb(37 99 196 / 9%), rgb(110 162 255 / 14%));
+        --on-tint: light-dark(#ffffff, #141413);
+        --shadow-card: light-dark(0 0 0 1px rgb(0 0 0 / 6%), 0 0 0 1px rgb(255 255 255 / 8%));
+        --text-heading: 1.5rem;
+        --text-body: 1.0625rem;
+        --text-caption: 0.8125rem;
+        --inset-top: 0px;
+        --inset-bottom: 0px;
+        interpolate-size: allow-keywords;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        background: transparent;
+      }
+      html.fullscreen {
+        background: var(--bg);
+        overscroll-behavior: contain;
+        scroll-padding-block: calc(var(--inset-top) + 12px) calc(var(--inset-bottom) + 96px);
+      }
+      body {
+        color: var(--fg);
+        font-family: var(--font-sans, -apple-system, 'Apple SD Gothic Neo', system-ui, sans-serif);
+        font-size: var(--text-body);
+        line-height: 1.45;
+        word-break: keep-all;
+        overflow-wrap: anywhere;
+        -webkit-text-size-adjust: 100%;
+        -webkit-tap-highlight-color: transparent;
+      }
+      p,
+      h1,
+      h2 {
+        margin: 0;
+        text-wrap: pretty;
+      }
+      code {
+        font-family: var(--font-mono, ui-monospace, Menlo, monospace);
+        font-size: 0.86em;
+        background: var(--surface-muted);
+        padding: 1px 5px;
+        border-radius: 5px;
+      }
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+      }
+      .caption {
+        font-size: var(--text-caption);
+        font-weight: 600;
+        color: var(--fg-2);
+      }
+      .num {
+        font-variant-numeric: tabular-nums;
+      }
+      .heading {
+        font-size: var(--text-heading);
+        font-weight: 700;
+        line-height: 1.2;
+        letter-spacing: -0.02em;
+        margin: 0 0 8px;
+        text-wrap: balance;
+      }
+      .ico {
+        width: 14px;
+        height: 14px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.75;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex: none;
+      }
+
+      /* 버튼과 링크 */
+      .btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        min-height: 48px;
+        border: 0;
+        border-radius: 99px;
+        background: var(--surface-muted);
+        color: var(--fg);
+        font: 600 var(--text-body) / 1 var(--font-sans, system-ui, sans-serif);
+        cursor: pointer;
+        transition:
+          scale 150ms ease-out,
+          background-color 150ms ease-out;
+      }
+      .btn.primary {
+        background: var(--accent-fill);
+        color: var(--on-accent);
+      }
+      .btn:disabled {
+        background: var(--surface-muted);
+        color: var(--fg-3);
+        cursor: default;
+      }
+      .btn:not(:disabled):active {
+        scale: 0.96;
+      }
+      .btns2 {
+        display: flex;
+        gap: 10px;
+      }
+      .btns2 .btn {
+        flex: 1;
+      }
+      .link {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 0 8px;
+        margin: 0 -8px;
+        border: 0;
+        background: none;
+        color: var(--tint);
+        font: 600 var(--text-caption) / 1 var(--font-sans, system-ui, sans-serif);
+        cursor: pointer;
+      }
+      .btn:focus-visible,
+      .link:focus-visible,
+      .cell:has(input:focus-visible),
+      summary:focus-visible {
+        outline: 2px solid var(--tint);
+        outline-offset: 2px;
+      }
+
+      /* inline 카드: 모바일은 호스트가 테두리를 그리므로 안쪽 여백만 둔다 */
+      #inline {
+        padding: 14px;
+      }
+      #inline .desc {
+        font-size: var(--text-caption);
+        color: var(--fg-2);
+        margin-top: 2px;
+      }
+      .track {
+        display: flex;
+        gap: 4px;
+        margin: 12px 0 6px;
+        padding: 0;
+        list-style: none;
+      }
+      .track li {
+        flex: 1;
+        height: 28px;
+        border-radius: 7px;
+        background: var(--surface-muted);
+        font-size: var(--text-caption);
+        font-weight: 600;
+        display: grid;
+        place-items: center;
+        color: var(--fg-2);
+      }
+      .track li.event {
+        background: transparent;
+        box-shadow: inset 0 0 0 1px var(--fg-3);
+      }
+      .track li[aria-current='step'] {
+        background: var(--surface);
+        color: var(--fg);
+        box-shadow: inset 0 0 0 2px var(--fg);
+        font-weight: 700;
+      }
+      .legend {
+        font-size: var(--text-caption);
+        color: var(--fg-2);
+      }
+      .confirm {
+        margin-top: 12px;
+        padding: 12px 14px 14px;
+        border-radius: 14px;
+        background: var(--surface-muted);
+      }
+      .confirm p {
+        font-size: var(--text-caption);
+        color: var(--fg-2);
+        margin-bottom: 10px;
+      }
+      .confirm p b {
+        color: var(--fg);
+        font-size: var(--text-body);
+        display: block;
+      }
+      .measure {
+        margin-top: 10px;
+        font-size: var(--text-caption);
+        color: var(--fg-2);
+      }
+
+      /* 전체 화면: 위아래 safeAreaInsets만큼 비우고, 아래는 우리 하단 바만큼 더 비운다 */
+      #full {
+        padding: calc(var(--inset-top) + 12px) 16px calc(var(--inset-bottom) + 96px);
+        max-width: 720px;
+        margin: 0 auto;
+      }
+      .metaline {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: -6px;
+      }
+      .gh {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin: 14px 14px 2px;
+        min-height: 28px;
+      }
+      .group {
+        background: var(--surface);
+        border-radius: 14px;
+        overflow: hidden;
+        box-shadow: var(--shadow-card);
+        margin: 0;
+        padding: 0;
+        border: 0;
+        list-style: none;
+      }
+      .cell {
+        position: relative;
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        padding: 11px 14px;
+        min-height: 52px;
+        cursor: pointer;
+        transition: background-color 150ms ease-out;
+      }
+      .cell + .cell::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        right: 0;
+        left: 14px;
+        border-top: 1px solid var(--line);
+      }
+      .cell .txt {
+        flex: 1;
+        min-width: 0;
+      }
+      .cell .s {
+        display: block;
+        font-size: var(--text-caption);
+        color: var(--fg-2);
+        margin-top: 1px;
+      }
+      .facts .cell,
+      .static .cell {
+        min-height: 40px;
+        padding-block: 8px;
+        cursor: default;
+      }
+      .cell:has(input:checked) {
+        background: var(--tint-soft);
+      }
+      .circ {
+        flex: none;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        box-shadow: inset 0 0 0 1.5px var(--fg-3);
+        display: grid;
+        place-items: center;
+        color: transparent;
+        transition:
+          background-color 150ms ease-out,
+          color 150ms ease-out;
+      }
+      .circ .ico {
+        stroke-width: 2.5;
+      }
+      input:checked + .circ {
+        background: var(--tint);
+        box-shadow: none;
+        color: var(--on-tint);
+      }
+      details.req > summary {
+        list-style: none;
+        cursor: pointer;
+      }
+      details.req > summary::-webkit-details-marker {
+        display: none;
+      }
+      details.req .fold {
+        color: var(--tint);
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        min-height: 44px;
+        padding: 0 8px;
+        margin-right: -8px;
+        font: 600 var(--text-caption) / 1 var(--font-sans, system-ui, sans-serif);
+      }
+      details.req .fold .ico {
+        transition: rotate 250ms cubic-bezier(0.2, 0, 0, 1);
+      }
+      details.req:not([open]) .fold .ico {
+        rotate: 180deg;
+      }
+      details.req:not([open]) .when-open,
+      details.req[open] .when-closed {
+        display: none;
+      }
+      details.req::details-content {
+        block-size: 0;
+        overflow: clip;
+        opacity: 0;
+        transition:
+          block-size 150ms cubic-bezier(0.2, 0, 0, 1),
+          opacity 150ms ease-out,
+          content-visibility 150ms allow-discrete;
+      }
+      details.req[open]::details-content {
+        block-size: auto;
+        opacity: 1;
+        transition-duration: 250ms;
+      }
+      .task {
+        margin-top: 14px;
+        padding: 12px 14px;
+        background: var(--surface-muted);
+        border-radius: 14px;
+      }
+      .task .t {
+        font-weight: 600;
+        margin-top: 2px;
+      }
+      .result {
+        background: var(--surface);
+        border-radius: 14px;
+        padding: 13px 15px;
+        box-shadow: var(--shadow-card);
+      }
+      .enter {
+        animation: enter 300ms ease-out both;
+      }
+      @keyframes enter {
+        from {
+          opacity: 0;
+          translate: 0 12px;
+          filter: blur(4px);
+        }
+      }
+      .val {
+        color: var(--fg-2);
+      }
+      .val b {
+        color: var(--fg);
+        font-weight: 600;
+      }
+      .appbar {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: var(--inset-bottom);
+        padding: 12px 16px 16px;
+        background: linear-gradient(to top, var(--bg) 70%, transparent);
+        pointer-events: none;
+      }
+      .appbar .btn {
+        pointer-events: auto;
+        max-width: 688px;
+        margin: 0 auto;
+      }
+      /* safeAreaInsets 경계. 시험용 표시다. */
+      .guide {
+        position: fixed;
+        left: 0;
+        right: 0;
+        border-top: 1.5px dashed rgb(201 100 66 / 70%);
+        pointer-events: none;
+        font:
+          600 10px/1 ui-monospace,
+          Menlo,
+          monospace;
+        color: rgb(201 100 66);
+        padding: 2px 6px;
+      }
+      #guide-top {
+        top: var(--inset-top);
+      }
+      #guide-bottom {
+        bottom: var(--inset-bottom);
+        border-top: 0;
+        border-bottom: 1.5px dashed rgb(201 100 66 / 70%);
+        text-align: right;
+      }
+
+      /* 시험 결과 */
+      .lab {
+        margin-top: 28px;
+        padding-top: 4px;
+        border-top: 1px solid var(--line);
+      }
+      .lab .btn {
+        margin-top: 10px;
+      }
+      .diag .cell {
+        display: block;
+      }
+      .diag .k {
+        display: block;
+        font-size: var(--text-caption);
+        color: var(--fg-2);
+      }
+      .diag .v {
+        font-family: var(--font-mono, ui-monospace, Menlo, monospace);
+        font-size: var(--text-caption);
+        white-space: pre-wrap;
+        word-break: break-all;
+      }
+      #log {
+        margin: 0;
+        padding: 10px 14px;
+        font: 400 var(--text-caption) / 1.5 var(--font-mono, ui-monospace, Menlo, monospace);
+        white-space: pre-wrap;
+        word-break: break-all;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .enter {
+          animation: fade 150ms ease-out both;
+        }
+        @keyframes fade {
+          from {
+            opacity: 0;
+          }
+        }
+        details.req::details-content {
+          transition:
+            opacity 150ms ease-out,
+            content-visibility 150ms allow-discrete;
+        }
+        details.req .fold .ico {
+          transition: none;
+        }
+        .btn:not(:disabled):active {
+          scale: 1;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="i-check" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" /></symbol>
+      <symbol id="i-chev-up" viewBox="0 0 16 16"><path d="M4 10l4-4 4 4" /></symbol>
+    </svg>
+
+    <!-- ① 채팅 안 inline 카드 -->
+    <section id="inline" aria-labelledby="inline-title">
+      <p class="caption num" id="measure-top">측정 중</p>
+      <div class="caption">시험 · 가짜 데이터 · 정규화 · 7턴 · 약 25분</div>
+      <h2 id="inline-title" style="font-size: var(--text-body); font-weight: 700; margin-top: 2px">
+        동네 도서관 대출 서비스
+      </h2>
+      <p class="desc">세 도서관의 대출을 앱 하나로 묶는다. 첫 설계의 대가가 나중 턴에 돌아온다.</p>
+      <ol class="track num" aria-label="진행">
+        <li>1</li>
+        <li>2</li>
+        <li aria-current="step">3</li>
+        <li>4</li>
+        <li class="event">5</li>
+        <li>6</li>
+        <li class="event">7</li>
+      </ol>
+      <p class="legend num">3 / 7 진행 중 · 1번 되돌림</p>
+      <div class="btns2" style="margin-top: 12px">
+        <button class="btn" type="button" id="restart">처음부터 하기</button>
+        <button class="btn primary" type="button" id="resume">이어 하기</button>
+      </div>
+      <div class="confirm" id="restart-confirm" hidden>
+        <p><b>처음부터 할까?</b>진행 중인 판을 지우고 1턴부터 한다. (시험이라 아무것도 지우지 않는다)</p>
+        <div class="btns2">
+          <button class="btn" type="button" id="restart-cancel">취소</button>
+          <button class="btn primary" type="button" id="restart-ok">처음부터 하기</button>
+        </div>
+      </div>
+      <p class="measure num" id="inline-status" role="status"></p>
+      <p class="measure">▼ 카드 끝. 이 줄이 보이면 카드가 잘리지 않았다.</p>
+    </section>
+
+    <!-- ② 전체 화면 턴 카드 -->
+    <div id="guide-top" class="guide" hidden>safeArea top</div>
+    <div id="guide-bottom" class="guide" hidden>safeArea bottom</div>
+    <main id="full" hidden>
+      <div class="metaline">
+        <span class="caption num">1 / 7 · 결정 · 시험</span>
+        <button class="link" type="button" id="to-inline">카드로 돌아가기</button>
+      </div>
+      <h1 class="heading" tabindex="-1" id="turn-title">대출 서비스 오픈</h1>
+      <p>구청이 동네 도서관 세 곳의 대출을 앱 하나로 묶는다. 첫 화면에 쓸 대출 기록의 모양을 정해야 한다.</p>
+      <details class="req">
+        <summary class="gh">
+          <span class="caption">요구사항 5</span>
+          <span class="fold"
+            ><span class="when-open">접기</span><span class="when-closed">펼치기</span
+            ><svg class="ico" aria-hidden="true"><use href="#i-chev-up" /></svg
+          ></span>
+        </summary>
+        <ul class="group facts">
+          <li class="cell">회원 3만 명, 하루 대출 1,800건</li>
+          <li class="cell">회원은 이사하면 주소와 소속 도서관이 바뀐다</li>
+          <li class="cell">연체료는 대출 당시 요율로 매긴다</li>
+          <li class="cell">사서는 “지금 누가 무엇을 빌렸나”를 가장 자주 본다</li>
+          <li class="cell">책 한 권은 여러 도서관에 사본이 있다</li>
+        </ul>
+      </details>
+      <div class="task">
+        <div class="caption">지금 정할 것</div>
+        <div class="t">대출 기록(<code>loans</code>)에 무엇을 함께 남길지</div>
+      </div>
+      <div class="gh" id="pick-h"><span class="caption" style="color: var(--fg)">여러 개 고를 수 있음</span></div>
+      <fieldset class="group" id="choices" aria-labelledby="pick-h"></fieldset>
+
+      <div id="result" hidden></div>
+
+      <section class="lab" aria-labelledby="lab-title">
+        <div class="gh"><h2 class="caption" id="lab-title">시험 도구</h2></div>
+        <button class="btn" type="button" id="ping5">서버 도구 5번 부르기 (callServerTool)</button>
+        <button class="btn" type="button" id="send">“복기하자 (시험)” 대화로 보내기</button>
+        <button class="btn" type="button" id="share">시험 결과를 Claude에게 남기기</button>
+        <div class="gh"><span class="caption">시험 결과</span></div>
+        <ul class="group static diag" id="diag"></ul>
+        <div class="gh"><span class="caption">이벤트 기록</span></div>
+        <div class="group"><pre id="log"></pre></div>
+      </section>
+    </main>
+    <div class="appbar" id="appbar" hidden>
+      <button class="btn primary" type="button" id="commit" disabled>골라 주세요</button>
+    </div>
+
+    <script>
+      'use strict';
+      const PROTOCOL_VERSION = '2026-01-26';
+      const CHOICES = [
+        ['member_id', '누가 빌렸는지 가리키는 회원 번호'],
+        ['member_address 복사', '대출할 때의 회원 주소를 기록에 그대로 적어 둔다'],
+        ['copy_id', '어느 도서관의 어느 사본인지 가리키는 번호'],
+        ['fee_rate 복사', '대출할 때의 하루 연체료 요율을 적어 둔다'],
+        ['due_date', '반납 기한 날짜'],
+      ];
+      const $ = (id) => document.getElementById(id);
+      const root = document.documentElement;
+      const startedAt = performance.now();
+      const ms = () => Math.round(performance.now() - startedAt);
+
+      /** 시험에서 잰 값. 화면 아래 표와 Claude에게 남기는 글이 이것 하나를 읽는다. */
+      const probe = {
+        loadedAt: new Date().toISOString(),
+        loads: countLoad(),
+        host: null,
+        capabilities: null,
+        context: {},
+        initialDisplayMode: null,
+        inlineSize: null,
+        fullscreenSize: null,
+        displayRequests: [],
+        pings: [],
+        message: null,
+        toolInput: null,
+        toolResult: false,
+      };
+      const log = [];
+      const event = (text) => {
+        log.push(`${String(ms()).padStart(6)}ms ${text}`);
+        render();
+      };
+
+      // 같은 기기에서 이 뷰를 몇 번 새로 불렀는지(대화를 다시 열 때 HTML부터 다시 시작하는지 본다). 저장소를 못 쓰면 그렇다고 적는다.
+      function countLoad() {
+        try {
+          const n = Number(localStorage.getItem('game-spike:loads') ?? '0') + 1;
+          localStorage.setItem('game-spike:loads', String(n));
+          return n;
+        } catch (e) {
+          return `저장소 못 씀 (${e.name})`;
+        }
+      }
+
+      // JSON-RPC over postMessage. 부모 창에서 온 메시지만 받는다.
+      let nextId = 1;
+      const pending = new Map();
+      const send = (message) => window.parent.postMessage({ jsonrpc: '2.0', ...message }, '*');
+      const notify = (method, params) => send({ method, params });
+      const request = (method, params) =>
+        new Promise((resolve, reject) => {
+          const id = nextId++;
+          pending.set(id, { resolve, reject });
+          send({ id, method, params });
+        });
+
+      window.addEventListener('message', (e) => {
+        if (e.source !== window.parent) return;
+        const m = e.data;
+        if (!m || m.jsonrpc !== '2.0') return;
+        if (m.method === undefined) {
+          const waiter = pending.get(m.id);
+          pending.delete(m.id);
+          if (m.error) waiter?.reject(new Error(m.error.message));
+          else waiter?.resolve(m.result);
+        } else if (m.id !== undefined) {
+          const known = m.method === 'ping' || m.method === 'ui/resource-teardown';
+          if (m.method !== 'ping') event(`호스트 요청: ${m.method}`);
+          send(known ? { id: m.id, result: {} } : { id: m.id, error: { code: -32601, message: m.method } });
+        } else if (m.method === 'ui/notifications/tool-input') {
+          probe.toolInput = m.params?.arguments ?? {};
+          event(`tool-input ${JSON.stringify(probe.toolInput)}`);
+        } else if (m.method === 'ui/notifications/tool-result') {
+          probe.toolResult = true;
+          event('tool-result 받음');
+        } else if (m.method === 'ui/notifications/host-context-changed') {
+          event(`host-context-changed ${Object.keys(m.params ?? {}).join(',')}`);
+          applyContext(m.params);
+        }
+      });
+
+      function applyContext(ctx) {
+        if (!ctx) return;
+        Object.assign(probe.context, ctx);
+        if (ctx.theme) {
+          root.dataset.theme = ctx.theme;
+          root.style.colorScheme = ctx.theme;
+        }
+        for (const [name, value] of Object.entries(ctx.styles?.variables ?? {})) {
+          if (value !== undefined) root.style.setProperty(name, value);
+        }
+        const fonts = ctx.styles?.css?.fonts;
+        if (fonts && !$('host-fonts')) {
+          document.head.append(
+            Object.assign(document.createElement('style'), { id: 'host-fonts', textContent: fonts }),
+          );
+        }
+        const inset = ctx.safeAreaInsets;
+        if (inset) {
+          root.style.setProperty('--inset-top', `${inset.top}px`);
+          root.style.setProperty('--inset-bottom', `${inset.bottom}px`);
+          document.body.style.paddingInline = `${inset.left}px ${inset.right}px`;
+        }
+        render();
+      }
+
+      const displayMode = () => probe.context.displayMode ?? 'inline';
+
+      async function requestMode(mode) {
+        const asked = { mode, at: ms() };
+        probe.displayRequests.push(asked);
+        try {
+          const result = await request('ui/request-display-mode', { mode });
+          asked.result = result?.mode ?? '(mode 없음)';
+          probe.context.displayMode = result?.mode ?? probe.context.displayMode;
+        } catch (e) {
+          asked.result = `거절: ${e.message}`;
+        }
+        event(`requestDisplayMode(${mode}) → ${asked.result}`);
+        if (displayMode() === 'fullscreen') $('turn-title').focus({ preventScroll: true });
+        share();
+      }
+
+      async function ping() {
+        const sentAt = Date.now();
+        const t0 = performance.now();
+        try {
+          const result = await request('tools/call', { name: 'ping_game_server', arguments: { sentAt } });
+          if (result?.isError) throw new Error(result.content?.[0]?.text ?? '도구 오류');
+          const entry = { ms: Math.round(performance.now() - t0), serverTime: result?.structuredContent?.serverTime };
+          probe.pings.push(entry);
+          return entry;
+        } catch (e) {
+          const entry = { error: e.message };
+          probe.pings.push(entry);
+          return entry;
+        }
+      }
+
+      async function pingFive() {
+        $('ping5').disabled = true;
+        for (let i = 0; i < 5; i++) {
+          const r = await ping();
+          event(r.error ? `callServerTool 실패: ${r.error}` : `callServerTool ${r.ms}ms`);
+        }
+        $('ping5').disabled = false;
+        share();
+      }
+
+      async function sendMessage() {
+        const text =
+          '복기하자 (시험). 게임 화면 시험 카드가 보낸 메시지다. 카드가 남긴 시험 결과를 항목별로 요약해 줘.';
+        share();
+        try {
+          const result = await request('ui/message', { role: 'user', content: [{ type: 'text', text }] });
+          probe.message = result?.isError ? '호스트가 거절(isError)' : '보냄';
+        } catch (e) {
+          probe.message = `실패: ${e.message}`;
+        }
+        event(`sendMessage → ${probe.message}`);
+      }
+
+      // 결과(가짜)는 화면이 서버 도구를 부른 뒤에 보인다. 실제 게임에서 턴마다 서버에 저장하는 흐름과 같은 왕복이다.
+      async function commit() {
+        const picked = pickedChoices();
+        $('commit').disabled = true;
+        $('commit').textContent = '확정하는 중';
+        const r = await ping();
+        event(r.error ? `확정 → callServerTool 실패: ${r.error}` : `확정 → callServerTool ${r.ms}ms`);
+        const result = $('result');
+        result.className = 'enter';
+        result.setAttribute('role', 'status');
+        result.replaceChildren(
+          el('div', { className: 'gh' }, el('span', { className: 'caption', textContent: '결과 (가짜)' })),
+          el(
+            'div',
+            { className: 'result' },
+            el('p', { textContent: `대출 기록에 ${picked.join(', ')}을(를) 남겼다. 사서 화면이 한 번의 조회로 뜬다.` }),
+            el('p', {
+              className: 'caption num',
+              style: 'margin-top:6px',
+              textContent: r.error
+                ? `서버 도구를 부르지 못함: ${r.error}`
+                : `서버 왕복 ${r.ms}ms · 서버 시각 ${r.serverTime}`,
+            }),
+          ),
+          el('div', { className: 'gh' }, el('span', { className: 'caption', textContent: '계기판' })),
+          el(
+            'ul',
+            { className: 'group static' },
+            el(
+              'li',
+              { className: 'cell' },
+              el('span', { className: 'txt', textContent: '저장한 열' }),
+              el(
+                'span',
+                { className: 'val num' },
+                `${picked.length}개 `,
+                el('b', { textContent: `+${picked.length}` }),
+              ),
+            ),
+          ),
+          el(
+            'div',
+            { className: 'gh' },
+            el('button', { className: 'link', type: 'button', textContent: '이 턴 다시', onclick: retry }),
+          ),
+        );
+        result.hidden = false;
+        for (const input of document.querySelectorAll('#choices input')) input.disabled = true;
+        $('appbar').hidden = true;
+        result.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        share();
+      }
+
+      function retry() {
+        $('result').hidden = true;
+        for (const input of document.querySelectorAll('#choices input')) input.disabled = false;
+        render();
+      }
+
+      const pickedChoices = () =>
+        [...document.querySelectorAll('#choices input:checked')].map((i) => CHOICES[Number(i.value)][0]);
+
+      function el(tag, props, ...children) {
+        const node = Object.assign(document.createElement(tag), props);
+        node.append(...children);
+        return node;
+      }
+
+      function choiceCell([label, hint], i) {
+        const input = el('input', { className: 'sr-only', type: 'checkbox', value: String(i), onchange: render });
+        const circ = el('span', { className: 'circ' });
+        circ.innerHTML = '<svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>';
+        return el(
+          'label',
+          { className: 'cell' },
+          input,
+          circ,
+          el(
+            'span',
+            { className: 'txt' },
+            el('code', { textContent: label }),
+            el('span', { className: 's', textContent: hint }),
+          ),
+        );
+      }
+
+      const viewport = () =>
+        `${window.innerWidth}×${window.innerHeight} · dpr ${window.devicePixelRatio} · ${screen.orientation?.type ?? '방향 모름'}`;
+      const contentHeight = () => {
+        const saved = root.style.height;
+        root.style.height = 'max-content';
+        const h = Math.ceil(root.getBoundingClientRect().height);
+        root.style.height = saved;
+        return h;
+      };
+      const pingSummary = () => {
+        const ok = probe.pings.filter((p) => p.ms !== undefined).map((p) => p.ms);
+        const failed = probe.pings.filter((p) => p.error);
+        if (probe.pings.length === 0) return '아직 안 부름';
+        const sorted = [...ok].sort((a, b) => a - b);
+        const median = sorted[Math.floor(sorted.length / 2)];
+        return [
+          `${probe.pings.length}번 중 성공 ${ok.length}`,
+          ok.length ? `왕복 ${ok.join(', ')}ms (중앙값 ${median}ms)` : '',
+          failed.length ? `실패: ${failed[0].error}` : '',
+        ]
+          .filter(Boolean)
+          .join(' · ');
+      };
+
+      /** 화면 아래 표와 Claude에게 남기는 글이 함께 쓰는 [이름, 값] 목록. */
+      function rows() {
+        const c = probe.context;
+        const vars = Object.keys(c.styles?.variables ?? {});
+        return [
+          ['호스트', probe.host ? `${probe.host.name} ${probe.host.version}` : '연결 전'],
+          ['platform · 처음 displayMode', `${c.platform ?? '없음'} · ${probe.initialDisplayMode ?? '?'}`],
+          ['지금 displayMode', displayMode()],
+          ['availableDisplayModes', JSON.stringify(c.availableDisplayModes ?? null)],
+          ['hostCapabilities', probe.capabilities ? Object.keys(probe.capabilities).join(', ') || '(비어 있음)' : '?'],
+          ['serverTools 상세', JSON.stringify(probe.capabilities?.serverTools ?? null)],
+          ['callServerTool (ping_game_server)', pingSummary()],
+          [
+            'requestDisplayMode',
+            probe.displayRequests.map((r) => `${r.mode}→${r.result ?? '대기'}`).join(' / ') || '아직 안 함',
+          ],
+          ['sendMessage', probe.message ?? '아직 안 함'],
+          ['inline 크기 (뷰 · 내용 높이)', probe.inlineSize ?? '?'],
+          ['전체 화면 크기', probe.fullscreenSize ?? '아직 안 감'],
+          ['지금 뷰포트', viewport()],
+          ['safeAreaInsets', JSON.stringify(c.safeAreaInsets ?? null)],
+          ['containerDimensions', JSON.stringify(c.containerDimensions ?? null)],
+          ['theme · 스타일 변수', `${c.theme ?? '없음'} · ${vars.length}개`],
+          ['스타일 변수 이름', vars.join(' ') || '없음'],
+          ['글꼴 CSS', c.styles?.css?.fonts ? '있음' : '없음'],
+          ['deviceCapabilities · locale', `${JSON.stringify(c.deviceCapabilities ?? null)} · ${c.locale ?? '?'}`],
+          ['toolInfo.id · 도구', `${String(c.toolInfo?.id)} · ${c.toolInfo?.tool?.name ?? '?'}`],
+          ['tool-input · tool-result', `${JSON.stringify(probe.toolInput)} · ${probe.toolResult ? '받음' : '안 받음'}`],
+          ['이 기기에서 뷰를 연 횟수 · 이번 시작', `${probe.loads} · ${probe.loadedAt}`],
+        ];
+      }
+
+      function render() {
+        const full = displayMode() === 'fullscreen';
+        root.classList.toggle('fullscreen', full);
+        $('inline').hidden = full;
+        $('full').hidden = !full;
+        $('guide-top').hidden = !full;
+        $('guide-bottom').hidden = !full;
+        const committed = !$('result').hidden;
+        $('appbar').hidden = !full || committed;
+        const n = pickedChoices().length;
+        $('commit').disabled = n === 0;
+        $('commit').textContent = n === 0 ? '골라 주세요' : `${n}개 골라 확정`;
+
+        if (full) probe.fullscreenSize = viewport();
+        else probe.inlineSize = `${window.innerWidth}×${window.innerHeight} · 내용 ${contentHeight()}px`;
+        $('measure-top').textContent = `측정: ${probe.inlineSize} · ${probe.context.platform ?? '?'}`;
+        const last = probe.displayRequests.at(-1);
+        $('inline-status').textContent = [
+          `서버 도구: ${probe.capabilities?.serverTools ? '지원' : '미지원'}`,
+          `전체 화면 가능: ${JSON.stringify(probe.context.availableDisplayModes ?? null)}`,
+          last ? `요청 결과: ${last.result ?? '대기'}` : '',
+        ]
+          .filter(Boolean)
+          .join(' · ');
+
+        $('diag').replaceChildren(
+          ...rows().map(([k, v]) =>
+            el(
+              'li',
+              { className: 'cell' },
+              el('span', { className: 'k', textContent: k }),
+              el('span', { className: 'v', textContent: v }),
+            ),
+          ),
+        );
+        $('log').textContent = log.slice(-30).join('\n') || '없음';
+      }
+
+      // 시험 결과를 모델 맥락으로 남긴다(다음 사용자 메시지 때 들어간다). 지원하지 않으면 화면에만 남는다.
+      function share() {
+        if (!probe.capabilities?.updateModelContext) return;
+        const text = [
+          '게임 화면 시험(try_game_view) 결과. 사용자가 물으면 이 값을 그대로 알려 준다.',
+          ...rows().map(([k, v]) => `- ${k}: ${v}`),
+          '- 이벤트 기록(최근 15개):',
+          ...log.slice(-15).map((l) => `  ${l}`),
+        ].join('\n');
+        request('ui/update-model-context', { content: [{ type: 'text', text }] })
+          .then(() => event('updateModelContext 보냄'))
+          .catch((e) => event(`updateModelContext 실패: ${e.message}`));
+      }
+
+      $('choices').append(...CHOICES.map(choiceCell));
+      $('resume').onclick = () => requestMode('fullscreen');
+      $('restart').onclick = () => {
+        $('restart-confirm').hidden = false;
+        $('restart-confirm').scrollIntoView({ block: 'nearest' });
+      };
+      $('restart-cancel').onclick = () => ($('restart-confirm').hidden = true);
+      $('restart-ok').onclick = () => {
+        $('restart-confirm').hidden = true;
+        retry();
+        requestMode('fullscreen');
+      };
+      $('to-inline').onclick = () => requestMode('inline');
+      $('commit').onclick = commit;
+      $('ping5').onclick = pingFive;
+      $('send').onclick = sendMessage;
+      $('share').onclick = share;
+      window.addEventListener('resize', () => event(`resize ${viewport()}`));
+      screen.orientation?.addEventListener('change', () => event(`회전 ${screen.orientation.type}`));
+      document.addEventListener('visibilitychange', () => event(`visibility ${document.visibilityState}`));
+
+      let lastHeight = 0;
+      const reportSize = () => {
+        const height = contentHeight();
+        if (height === lastHeight) return;
+        lastHeight = height;
+        notify('ui/notifications/size-changed', { width: Math.ceil(window.innerWidth), height });
+      };
+
+      async function connect() {
+        const init = await request('ui/initialize', {
+          appInfo: { name: 'growth-assistant-game-spike', version: '0.0.1' },
+          appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'] },
+          protocolVersion: PROTOCOL_VERSION,
+        });
+        probe.host = init?.hostInfo ?? { name: '?', version: '' };
+        probe.capabilities = init?.hostCapabilities ?? {};
+        probe.initialDisplayMode = init?.hostContext?.displayMode ?? '(없음)';
+        applyContext(init?.hostContext);
+        notify('ui/notifications/initialized', {});
+        new ResizeObserver(() => requestAnimationFrame(reportSize)).observe(document.body);
+        reportSize();
+        event(`연결됨 (뷰를 연 ${probe.loads}번째)`);
+        share();
+      }
+
+      render();
+      connect().catch((e) => event(`호스트 연결 실패: ${e.message}`));
+    </script>
+  </body>
+</html>

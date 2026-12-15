@@ -17,6 +17,8 @@ export interface McpToolHandler<Input extends z.ZodObject = z.ZodObject> {
   readonly readOnly: boolean;
   /** MCP Apps 화면. 있으면 이 화면을 지원하는 클라이언트가 도구 결과를 그 HTML로 그린다. */
   readonly view?: McpToolView;
+  /** 참이면 화면(view)만 부를 수 있고 Claude(모델)에게는 보이지 않는다 (MCP Apps `visibility: ['app']`). */
+  readonly appOnly?: boolean;
   handle(input: z.output<Input>): Promise<McpToolResult>;
 }
 
@@ -29,6 +31,11 @@ export interface McpToolView {
   /** 리소스 목록에 보이는 이름. */
   readonly name: string;
   readonly html: string;
+  /**
+   * 있으면 Claude 앱 Artifacts 페이지에 이 제목(60자 이하)의 타일(global 진입점)을 둔다. 도구 title로도 쓴다.
+   * 타일에서 열면 대화 없이 인자 `{}`로 부르므로 입력은 모두 선택이어야 한다.
+   */
+  readonly entryTitle?: string;
 }
 
 export interface McpToolResult {
