@@ -19,7 +19,7 @@
 
 ## 레포 구조
 
-npm workspaces 모노레포다(ADR-0046). 워크스페이스는 `apps/server`와 `packages/game-core`이고, 게임 PWA(`apps/web`)를 더할 예정이다.
+npm workspaces 모노레포다(ADR-0046). 워크스페이스는 `apps/server`와 `packages/game-core`다. 게임 화면은 PWA 대신 서버의 MCP Apps 뷰로 만든다(ADR-0047).
 
 ```
 .                        # 워크스페이스 루트: package-lock.json(하나뿐), ESLint·Prettier 설정과 개발 의존성, 위임 스크립트, .env, docker-compose.yml, ops/, docs/
@@ -27,7 +27,7 @@ npm workspaces 모노레포다(ADR-0046). 워크스페이스는 `apps/server`와
 └── packages/game-core   # 데이터 모델링 학습 게임의 시나리오 zod 스키마(schema.ts), 결과 규칙 엔진(engine.ts), 시나리오 구조 검사(check.ts), 손으로 쓴 시나리오(scenarios/)
 ```
 
-`packages/game-core`는 서버와 브라우저 양쪽에서 그대로 돌아야 해서 zod 말고는 import하지 않는다(ESLint가 검사, tsconfig에 Node·DOM 타입 없음). 엔진은 `(시나리오, 결정 목록) → 턴 결과`인 순수 함수이고, 되돌리기는 결정 목록을 자르고 다시 계산하는 것이다. 구조 검사는 모든 선택 경로를 끝까지 돌려 결과 규칙이 빠진 턴, 선택지가 하나뿐인 단일 선택 턴, 대가가 드러나지 않는 결정적인 턴을 찾는다. 아직 빌드 산출물 없이 `exports`가 `src/index.ts`를 가리킨다(PWA·서버가 쓰기 시작할 때 정한다).
+`packages/game-core`는 서버와 브라우저 양쪽에서 그대로 돌아야 해서 zod 말고는 import하지 않는다(ESLint가 검사, tsconfig에 Node·DOM 타입 없음). 엔진은 `(시나리오, 결정 목록) → 턴 결과`인 순수 함수이고, 되돌리기는 결정 목록을 자르고 다시 계산하는 것이다. 구조 검사는 모든 선택 경로를 끝까지 돌려 결과 규칙이 빠진 턴, 선택지가 하나뿐인 단일 선택 턴, 대가가 드러나지 않는 결정적인 턴을 찾는다. 아직 빌드 산출물 없이 `exports`가 `src/index.ts`를 가리킨다. 릴리스는 서버 운영 의존성만 깔므로 서버 `dist`가 game-core를 import하면 운영에서 돌지 않는다. 서버·뷰가 쓰기 시작할 때 빌드 방식을 정한다(ADR-0047 열린 문제).
 
 루트의 `npm run <명령>`은 서버 워크스페이스로 넘긴다(`typecheck`·`test`는 모든 워크스페이스). 린트와 형식 검사는 루트 설정 하나로 레포 전체를 본다. 서버 스크립트는 `apps/server`에서 실행되므로 `.env`는 `GROWTH_ENV_FILE`이 없으면 레포 루트의 `.env`를 읽는다.
 
