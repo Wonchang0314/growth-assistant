@@ -1,6 +1,6 @@
 # C4 레벨 3: 컴포넌트 (NestJS 애플리케이션)
 
-`core`는 여러 기능 모듈이 공유하는 기반이고, `tutor`는 첫 기능 모듈이다. 이후 `career` 모듈(이력서·포트폴리오)이 `core`를 공유하며 추가될 예정이다.
+코드는 npm workspaces 모노레포의 서버 워크스페이스 `apps/server/src/`에 있다(ADR-0046). `core`는 여러 기능 모듈이 공유하는 기반이고, `tutor`는 첫 기능 모듈이다. 이후 `career` 모듈(이력서·포트폴리오)이 `core`를 공유하며 추가될 예정이다.
 
 ```mermaid
 flowchart TB

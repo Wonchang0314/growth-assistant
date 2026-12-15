@@ -1,4 +1,4 @@
-// PreToolUse(Edit|Write|MultiEdit): 세션에서 처음 src/·test/의 .ts 파일을 고치기 직전에 한 번 코드 규칙 스킬을 상기시킨다.
+// PreToolUse(Edit|Write|MultiEdit): 세션에서 처음 워크스페이스(apps/*, packages/*)의 src/·test/ .ts 파일을 고치기 직전에 한 번 코드 규칙 스킬을 상기시킨다.
 // 규칙 본문은 넣지 않는다. 본문은 .claude/skills/lean-code/에만 둔다.
 import { existsSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -10,7 +10,7 @@ if (!session || !path) process.exit(0);
 
 const root = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
 const rel = relative(root, path);
-if (!/^(src|test)\/.*\.ts$/.test(rel)) process.exit(0);
+if (!/^(apps|packages)\/[^/]+\/(src|test)\/.*\.ts$/.test(rel)) process.exit(0);
 
 const stateDir = join(root, '.claude/state');
 const marker = join(stateDir, `lean-code-reminded-${session}`);

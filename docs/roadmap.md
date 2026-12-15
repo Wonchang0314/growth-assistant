@@ -29,7 +29,7 @@
 ## 2. 기억: Notion 수집, 경험 카드, 개념
 - [x] 시드 개념 후보 추출 (Notion 복습 문서. 후보 목록은 ADR-0042 때 지웠다, 커밋 `fe75eca`에 있음)
 - [x] 결정: 트랙 5개와 가중치, 판단 사례 추상화와 상황 판단형 출제 (ADR-0021)
-- [x] 시드 개념 YAML (256개, 사용자 검토, `src/core/knowledge/seed/`)
+- [x] 시드 개념 YAML (256개, 사용자 검토, `apps/server/src/core/knowledge/seed/`)
 - [x] 시드를 커리큘럼으로 교체: 트랙 6개, 193개, 시드에서 빠진 개념은 적재 때 지움 (ADR-0022)
 - [x] 개념 그래프: `track`·`concept`·`concept_edge`, 이름·별칭 매칭, 선수 체인(재귀 CTE), 시드 적재(`npm run db:seed`, 배포 때 실행)
 - [x] 학습 기록에 개념 연결(`study_note_concept`), `get_learning_context`에 관련 개념·상위·선수 개념

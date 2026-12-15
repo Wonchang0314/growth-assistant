@@ -3,7 +3,7 @@
 # 상시 실행 서버와 (등록했다면) Claude Desktop의 stdio 서버는 current를 띄우므로, 개발 중인 작업 트리를 고쳐도 도구가 깨지지 않는다.
 # 상시 실행 MCP HTTP 서버(LaunchAgent, ops/install.sh)가 등록돼 있으면 current를 바꾼 뒤 다시 띄운다.
 # 실행 중인 릴리스의 파일을 덮어쓰지 않도록 릴리스마다 디렉터리를 따로 만든다. 최근 3개만 남긴다.
-#   ~/.growth-assistant/app/releases/<시각>/{dist, node_modules, package.json}
+#   ~/.growth-assistant/app/releases/<시각>/{package.json, package-lock.json, node_modules, apps/server/{dist, package.json}, dist -> apps/server/dist}
 #   ~/.growth-assistant/app/current -> releases/<시각>
 #   ~/.growth-assistant/app/node -> 배포에 쓴 node (Claude Desktop 설정이 가리키는 고정 경로)
 set -euo pipefail
@@ -21,9 +21,13 @@ npm run check   # 타입 검사, 린트, 형식, 테스트 (DB 테스트에 Dock
 npm run build
 
 release="$APP_DIR/releases/$(date +%Y%m%d-%H%M%S)"
-mkdir -p "$release"
-cp -R dist package.json package-lock.json "$release/"
-(cd "$release" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund)
+mkdir -p "$release/apps/server"
+# lockfile은 워크스페이스 루트에 하나뿐이라 루트 package.json과 서버 package.json을 함께 두고, 서버 워크스페이스의 운영 의존성만 깐다.
+cp package.json package-lock.json "$release/"
+cp -R apps/server/dist apps/server/package.json "$release/apps/server/"
+(cd "$release" && npm ci --workspace apps/server --omit=dev --ignore-scripts --no-audit --no-fund)
+# LaunchAgent(plist)와 Desktop 설정이 가리키는 current/dist 경로를 그대로 둔다. node는 링크의 실제 경로로 모듈을 찾는다.
+ln -s apps/server/dist "$release/dist"
 
 # MCP 서버는 시작할 때 마이그레이션하지 않으므로 current를 바꾸기 전에 적용한다.
 GROWTH_ENV_FILE="$PROJECT_DIR/.env" node "$release/dist/migrate.js"

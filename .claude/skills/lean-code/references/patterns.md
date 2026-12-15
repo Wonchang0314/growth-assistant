@@ -105,4 +105,4 @@ it.each(['BTree', 'b-tree', 'b tree'])('%s를 btree로 정규화한다', (input)
 });
 ```
 
-DB 테스트의 연결과 테이블 비우기는 이미 `test/db/test-db.ts`의 `connectTestDb()` 하나로 쓴다. 가짜 구현은 `test/fakes/`에 둔다. 단, 준비를 헬퍼로 숨기더라도 테스트가 검사하는 입력값은 테스트 본문에 보이게 둔다.
+DB 테스트의 연결과 테이블 비우기는 이미 `apps/server/test/db/test-db.ts`의 `connectTestDb()` 하나로 쓴다. 가짜 구현은 `apps/server/test/fakes/`에 둔다. 단, 준비를 헬퍼로 숨기더라도 테스트가 검사하는 입력값은 테스트 본문에 보이게 둔다.

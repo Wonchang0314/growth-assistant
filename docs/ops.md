@@ -8,7 +8,7 @@ Mac mini M4 한 대에서 운영한다 ([ADR-0010](adr/0010-local-mac-hosting.md
 2. **Docker 자동 실행:** Docker 앱 설정에서 로그인할 때 시작하도록 켠다.
 3. **`claude` 로그인:** 터미널에서 `claude`를 실행해 구독 계정으로 로그인한다. 확인:
    ```bash
-   npm ci && CLAUDE_LIVE=1 npx vitest run claude-cli.live
+   npm ci && CLAUDE_LIVE=1 npm exec -w apps/server -- vitest run claude-cli.live
    ```
 4. **레포와 설정:**
    ```bash
@@ -22,7 +22,7 @@ Mac mini M4 한 대에서 운영한다 ([ADR-0010](adr/0010-local-mac-hosting.md
    ```bash
    ops/deploy.sh
    ```
-   검사·테스트·빌드한 릴리스를 `~/.growth-assistant/app/releases/<시각>`에 만들고, DB 마이그레이션과 시드 개념 적재를 한 뒤 `~/.growth-assistant/app/current`를 새 릴리스로 바꾼다.
+   검사·테스트·빌드한 릴리스를 `~/.growth-assistant/app/releases/<시각>`에 만들고, DB 마이그레이션과 시드 개념 적재를 한 뒤 `~/.growth-assistant/app/current`를 새 릴리스로 바꾼다. 레포가 npm workspaces 모노레포라(ADR-0046) 릴리스에는 루트 `package.json`·`package-lock.json`과 `apps/server/{package.json, dist}`를 두고 서버 워크스페이스의 운영 의존성만 깐다(`npm ci --workspace apps/server --omit=dev`). 릴리스의 `dist`는 `apps/server/dist`를 가리키는 링크라 LaunchAgent와 Desktop 설정의 `current/dist/...` 경로는 바뀌지 않는다.
 6. **(선택) Claude Desktop 로컬 등록:** 원격 커넥터를 쓰면 하지 않는다. 같은 도구가 두 번 보이기 때문이다. 원격이 안 될 때만 쓴다(2026-10-20 맥미니 Desktop 설정에서 뺐고, 원래 설정은 `claude_desktop_config.json.bak-20261020-remote`).
    ```bash
    ops/desktop-config.sh
@@ -123,7 +123,7 @@ Mac mini M4 한 대에서 운영한다 ([ADR-0010](adr/0010-local-mac-hosting.md
 
 운영 문제는 [ntfy](https://ntfy.sh)로 휴대폰에 알리고, 서버가 죽은 것은 외부 헬스체크(UptimeRobot)가 `/healthz`를 보고 알린다.
 
-> **지금은 ntfy 전송을 꺼 두었다(2026-11-22).** `NTFY_TOPIC`이 있어도 운영 알림·학습 알림 모두 로그(`[관리 알림]`·`[학습 알림]`)만 남는다. 다시 켜려면 `src/core/logging/admin-notifier.module.ts`와 `src/tutor/outreach/outreach.module.ts`의 팩토리 주석을 풀고 배포한다.
+> **지금은 ntfy 전송을 꺼 두었다(2026-11-22).** `NTFY_TOPIC`이 있어도 운영 알림·학습 알림 모두 로그(`[관리 알림]`·`[학습 알림]`)만 남는다. 다시 켜려면 `apps/server/src/core/logging/admin-notifier.module.ts`와 `apps/server/src/tutor/outreach/outreach.module.ts`의 팩토리 주석을 풀고 배포한다.
 
 | 환경 변수 | 값 |
 |---|---|
@@ -150,7 +150,7 @@ Mac mini M4 한 대에서 운영한다 ([ADR-0010](adr/0010-local-mac-hosting.md
 - **놓친 실행:** 작업마다 마지막 실행을 `scheduled_job` 테이블에 남긴다. 그 시각에 서버가 꺼져 있었으면 같은 날 안에 서버가 뜰 때 한 번만 따라잡고(예: 10시에 켜면 새벽 작업과 아침 알림이 한 번씩), 날이 바뀌면 건너뛴다. 도중에 서버가 죽어(배포의 `kickstart -k` 등) 기록이 `RUNNING`으로 남으면, 다시 뜰 때 끊긴 실행으로 보고 다시 돌린다. 실패(`FAILED`)한 몫은 그날 다시 돌리지 않는다.
 - **겹침:** 같은 작업은 겹쳐 돌지 않는다(DB advisory 잠금). 건너뛴 예약 작업은 기록하지 않으므로 그날 서버를 다시 띄우면 따라잡는다.
 - **학습 알림 내용:** 운영 알림과 같은 토픽이고, 개수와 시작하는 법(ChatGPT에서 "복습하자"라고 말한다)만 싣는다(개념 이름·문제 본문은 싣지 않는다). 묶지 않는다. `NTFY_TOPIC`이 없으면 로그(`[학습 알림]`)만 남는다. "오늘 복습 N개"의 N은 오늘(Asia/Seoul) 안에 때가 되는 개념까지 세고, 그날 `get_review_set`도 같은 기준으로 고른다.
-- **알림을 눌렀을 때:** 학습 알림에는 ntfy `Click` 헤더로 `https://chatgpt.com/`를 붙인다(2026-10-20 ChatGPT로 바꿨다가 Claude로 되돌렸고, 2026-10-25 사용자 요청으로 다시 ChatGPT로, ADR-0037). 누르면 ChatGPT 앱이 열리길 기대한다. **iOS에서 앱이 열리는지(Safari가 아니라)는 아직 확인하지 않았다.** 첫 학습 알림이 오면 눌러 보고, Safari로 열리면 앱의 유니버설 링크가 이 주소를 잡지 않는 것이니 다른 주소를 정한다(`src/tutor/outreach/study-notifier.ts`의 `OPEN_CHAT`). 운영 알림에는 링크를 붙이지 않는다.
+- **알림을 눌렀을 때:** 학습 알림에는 ntfy `Click` 헤더로 `https://chatgpt.com/`를 붙인다(2026-10-20 ChatGPT로 바꿨다가 Claude로 되돌렸고, 2026-10-25 사용자 요청으로 다시 ChatGPT로, ADR-0037). 누르면 ChatGPT 앱이 열리길 기대한다. **iOS에서 앱이 열리는지(Safari가 아니라)는 아직 확인하지 않았다.** 첫 학습 알림이 오면 눌러 보고, Safari로 열리면 앱의 유니버설 링크가 이 주소를 잡지 않는 것이니 다른 주소를 정한다(`apps/server/src/tutor/outreach/study-notifier.ts`의 `OPEN_CHAT`). 운영 알림에는 링크를 붙이지 않는다.
 
 | 할 일 | 명령 |
 |---|---|
