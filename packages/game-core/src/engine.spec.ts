@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import normalization01 from '../scenarios/normalization-01.json' with { type: 'json' };
-import { playRun, type Decision } from './engine.js';
-import { scenarioSchema } from './schema.js';
+import { playRun } from './engine.js';
+import { scenarioSchema, type Decision } from './schema.js';
 
 const scenario = scenarioSchema.parse(normalization01);
 

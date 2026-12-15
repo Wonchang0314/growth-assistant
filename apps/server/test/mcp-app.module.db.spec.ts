@@ -1,6 +1,7 @@
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
+import { z } from 'zod';
 import { ConceptRepository } from '../src/core/knowledge/concept.repository.js';
 import { concept, track } from '../src/core/knowledge/concept.schema.js';
 import type { ConceptSeed } from '../src/core/knowledge/concept-seed.js';
@@ -11,7 +12,7 @@ import { type ConceptMastery, newMastery } from '../src/tutor/mastery/mastery.js
 import { MasteryRepository } from '../src/tutor/mastery/mastery.repository.js';
 import { conceptMastery } from '../src/tutor/mastery/mastery.schema.js';
 import { DrizzleQuizQuestionRepository } from '../src/tutor/quiz/infrastructure/drizzle-quiz-question.repository.js';
-import { STUDY_INSTRUCTIONS } from '../src/tutor/study/study-instructions.js';
+import { MCP_INSTRUCTIONS } from '../src/mcp-instructions.js';
 import { studyNoteConcept } from '../src/tutor/study/study-note.schema.js';
 import { connectTestDb } from './db/test-db.js';
 import { FixedClock } from './fakes/fixed-clock.js';
@@ -87,19 +88,50 @@ describe('McpAppModule (MCP 클라이언트로 도구 호출)', () => {
 
     // Notion 수집을 꺼서 수집·경험 카드·판단 사례 도구는 등록하지 않는다(ADR-0042).
     expect(names).toEqual([
+      'begin_game_run',
+      'get_game_debrief',
       'get_learning_context',
       'get_review_set',
       'get_weakness',
       'list_pending_concepts',
+      'load_game',
       'record_study_note',
       'report_question',
       'review_concept',
+      'save_game_run',
+      'start_game',
       'submit_answer',
       'update_quiz_guideline',
     ]);
-    for (const [, name] of STUDY_INSTRUCTIONS.matchAll(/`([a-z]+(?:_[a-z]+)+)`/g)) expect(names).toContain(name);
+    for (const [, name] of MCP_INSTRUCTIONS.matchAll(/`([a-z]+(?:_[a-z]+)+)`/g)) expect(names).toContain(name);
     expect(tools.find((t) => t.name === 'get_learning_context')?.annotations?.readOnlyHint).toBe(true);
     expect(tools.find((t) => t.name === 'record_study_note')?.annotations?.readOnlyHint).toBe(false);
+  });
+
+  it('start_game은 게임 화면(ui://)을 달고, 화면 전용 도구로 판을 저장하며, 끝나기 전 get_game_debrief는 복기 자료를 주지 않는다', async () => {
+    const { tools } = await client.listTools();
+    const uri = 'ui://growth-assistant/game.html';
+    const view = await client.readResource({ uri });
+
+    const begun = await client.callTool({ name: 'begin_game_run', arguments: {} });
+    const runId = z.object({ run: z.object({ id: z.number() }) }).parse(begun.structuredContent).run.id;
+    const saved = await client.callTool({
+      name: 'save_game_run',
+      arguments: { runId, decisions: [{ turnId: 't1', optionIds: [] }] },
+    });
+    const rejected = await client.callTool({
+      name: 'save_game_run',
+      arguments: { runId, decisions: [{ turnId: 't2', optionIds: [] }] },
+    });
+    const debrief = await client.callTool({ name: 'get_game_debrief', arguments: {} });
+
+    expect(tools.find((t) => t.name === 'start_game')?._meta).toMatchObject({ ui: { resourceUri: uri } });
+    for (const name of ['load_game', 'begin_game_run', 'save_game_run'])
+      expect(tools.find((t) => t.name === name)?._meta).toMatchObject({ ui: { visibility: ['app'] } });
+    expect(JSON.stringify(view.contents[0])).toContain('save_game_run');
+    expect(saved.structuredContent).toMatchObject({ run: { id: runId, status: 'PLAYING' } });
+    expect(rejected.isError).toBe(true);
+    expect(JSON.stringify(debrief.content)).toContain('아직 진행 중');
   });
 
   it('get_review_set은 정답 없이 문제를 복습 카드(ui://)와 글로 내고, submit_answer가 채점해 다음 복습일을 알려 준다', async () => {

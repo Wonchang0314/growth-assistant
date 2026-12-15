@@ -4,9 +4,18 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": {
+      "growth-assistant:source": "./src/index.ts",
+      "default": "./dist/index.js"
+    },
+    "./engine": {
+      "growth-assistant:source": "./src/engine.ts",
+      "default": "./dist/engine.js"
+    },
+    "./scenarios/*": "./scenarios/*"
   },
   "scripts": {
+    "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest"

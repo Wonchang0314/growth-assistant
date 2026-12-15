@@ -1,9 +1,5 @@
-import { z } from 'zod';
-import type { Condition, DecisionTurn, Option, Outcome, Scenario } from './schema.js';
-
-/** 한 턴에서 고른 선택지. 런 기록은 이것의 목록이고, 되돌리기는 목록을 그 턴 앞에서 자르는 것이다. */
-export const decisionSchema = z.strictObject({ turnId: z.string(), optionIds: z.array(z.string()) });
-export type Decision = z.infer<typeof decisionSchema>;
+// 엔진은 게임 화면(브라우저)에도 묶여 들어가므로 타입만 import한다. zod를 런타임에 끌어오면 화면이 수백 KB 커진다.
+import type { Condition, Decision, DecisionTurn, Option, Outcome, Scenario } from './schema.js';
 
 export type Metrics = Record<string, number>;
 

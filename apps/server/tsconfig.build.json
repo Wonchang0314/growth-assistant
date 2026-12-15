@@ -1,7 +1,9 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "rootDir": "src"
+    "rootDir": "src",
+    // 운영 dist는 game-core의 빌드 산출물(dist)을 import한다. 소스를 끌어오면 rootDir 밖이라 빌드되지 않는다.
+    "customConditions": []
   },
   "include": ["src"],
   "exclude": ["**/*.spec.ts"]

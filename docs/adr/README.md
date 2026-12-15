@@ -51,3 +51,4 @@
 | [0045](0045-pin-client-id-urls.md) | CIMD `client_id`는 허용 호스트가 아니라 정확한 URL 목록으로 받는다 | 채택 |
 | [0046](0046-game-pwa-monorepo.md) | 데이터 모델링 학습 게임을 PWA로 만들고, 레포를 `apps/server`·`apps/web`·`packages/game-core` 모노레포로 바꾼다 | 일부 대체됨(0047) |
 | [0047](0047-game-mcp-apps.md) | 데이터 모델링 학습 게임 화면을 PWA 대신 MCP Apps(Claude 앱 안 전체 화면 뷰)로 만든다 | 채택 |
+| [0048](0048-game-core-build.md) | game-core를 tsc로 빌드해 운영 서버가 쓰고, 게임 화면에는 esbuild로 엔진만 묶어 넣는다 | 채택 |
