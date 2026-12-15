@@ -49,4 +49,5 @@
 | [0043](0043-keep-quiz-layers.md) | quiz 모듈의 레이어 폴더와 포트를 그대로 두고, 다른 모듈로 넓히지 않는다 | 채택 |
 | [0044](0044-design-judgment-curriculum.md) | 학습 범위를 회계·업무 도메인에서 소프트웨어 설계 판단으로 바꾸고, 학습 기록을 한 번 더 지운다 | 채택 |
 | [0045](0045-pin-client-id-urls.md) | CIMD `client_id`는 허용 호스트가 아니라 정확한 URL 목록으로 받는다 | 채택 |
-| [0046](0046-game-pwa-monorepo.md) | 데이터 모델링 학습 게임을 PWA로 만들고, 레포를 `apps/server`·`apps/web`·`packages/game-core` 모노레포로 바꾼다 | 채택 |
+| [0046](0046-game-pwa-monorepo.md) | 데이터 모델링 학습 게임을 PWA로 만들고, 레포를 `apps/server`·`apps/web`·`packages/game-core` 모노레포로 바꾼다 | 일부 대체됨(0047) |
+| [0047](0047-game-mcp-apps.md) | 데이터 모델링 학습 게임 화면을 PWA 대신 MCP Apps(Claude 앱 안 전체 화면 뷰)로 만든다 | 채택 |

@@ -1,6 +1,6 @@
 # ADR-0046: 데이터 모델링 학습 게임을 PWA로 만들고, 레포를 `apps/server`·`apps/web`·`packages/game-core` 모노레포로 바꾼다
 
-- 상태: 채택
+- 상태: 일부 대체됨(ADR-0047)
 - 날짜: 2026-12-15
 - ADR-0018의 "인터페이스는 Claude 앱 하나"에 PWA를 두 번째 인터페이스로 더한다. Claude 앱 + MCP 서버는 그대로 둔다. ADR-0017의 "OpenAPI 명세로 클라이언트 타입 생성"은 쓰지 않는다(같은 레포에서 타입을 직접 import한다).
 
