@@ -100,6 +100,10 @@ export const scenarioSchema = z.strictObject({
     .max(3),
 });
 
+/** 한 턴에서 고른 선택지. 런 기록은 이것의 목록이고, 되돌리기는 목록을 그 턴 앞에서 자르는 것이다. */
+export const decisionSchema = z.strictObject({ turnId: z.string(), optionIds: z.array(z.string()) });
+export type Decision = z.infer<typeof decisionSchema>;
+
 export type Scenario = z.infer<typeof scenarioSchema>;
 export type Turn = Scenario['turns'][number];
 export type DecisionTurn = Extract<Turn, { kind: 'decision' }>;

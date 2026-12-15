@@ -22,7 +22,7 @@ Mac mini M4 한 대에서 운영한다 ([ADR-0010](adr/0010-local-mac-hosting.md
    ```bash
    ops/deploy.sh
    ```
-   검사·테스트·빌드한 릴리스를 `~/.growth-assistant/app/releases/<시각>`에 만들고, DB 마이그레이션과 시드 개념 적재를 한 뒤 `~/.growth-assistant/app/current`를 새 릴리스로 바꾼다. 레포가 npm workspaces 모노레포라(ADR-0046) 릴리스에는 루트 `package.json`·`package-lock.json`과 `apps/server/{package.json, dist}`를 두고 서버 워크스페이스의 운영 의존성만 깐다(`npm ci --workspace apps/server --omit=dev`). 릴리스의 `dist`는 `apps/server/dist`를 가리키는 링크라 LaunchAgent와 Desktop 설정의 `current/dist/...` 경로는 바뀌지 않는다.
+   검사·테스트·빌드한 릴리스를 `~/.growth-assistant/app/releases/<시각>`에 만들고, DB 마이그레이션과 시드 개념 적재를 한 뒤 `~/.growth-assistant/app/current`를 새 릴리스로 바꾼다. 레포가 npm workspaces 모노레포라(ADR-0046) 릴리스에는 루트 `package.json`·`package-lock.json`과 `apps/server/{package.json, dist}`, 서버가 쓰는 `packages/game-core/{package.json, dist, scenarios}`(ADR-0048)를 두고 서버 워크스페이스의 운영 의존성만 깐다(`npm ci --workspace apps/server --omit=dev`). 릴리스의 `dist`는 `apps/server/dist`를 가리키는 링크라 LaunchAgent와 Desktop 설정의 `current/dist/...` 경로는 바뀌지 않는다.
 6. **(선택) Claude Desktop 로컬 등록:** 원격 커넥터를 쓰면 하지 않는다. 같은 도구가 두 번 보이기 때문이다. 원격이 안 될 때만 쓴다(2026-10-20 맥미니 Desktop 설정에서 뺐고, 원래 설정은 `claude_desktop_config.json.bak-20261020-remote`).
    ```bash
    ops/desktop-config.sh

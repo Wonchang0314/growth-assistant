@@ -5,6 +5,9 @@
     "module": "nodenext",
     "moduleResolution": "nodenext",
     "types": ["node"],
+    // 개발·테스트에서는 워크스페이스 패키지(game-core)를 빌드 없이 TS 소스로 쓴다(exports의 growth-assistant:source 조건). 빌드는 tsconfig.build.json.
+    "customConditions": ["growth-assistant:source"],
+    "resolveJsonModule": true,
 
     "strict": true,
     "noUncheckedIndexedAccess": true,

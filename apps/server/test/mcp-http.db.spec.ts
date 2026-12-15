@@ -2,7 +2,7 @@ import type { Client } from '@modelcontextprotocol/client';
 import type { INestApplication } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { McpServerHost } from '../src/core/mcp/mcp-server.host.js';
-import { STUDY_INSTRUCTIONS } from '../src/tutor/study/study-instructions.js';
+import { MCP_INSTRUCTIONS } from '../src/mcp-instructions.js';
 import { connectTestDb } from './db/test-db.js';
 import { FixedClock } from './fakes/fixed-clock.js';
 import { NightlyPrepJob } from '../src/tutor/outreach/nightly-prep.job.js';
@@ -35,7 +35,7 @@ describe('MCP HTTP 앱 (앱 전체)', () => {
 
     expect(tools.map((t) => t.name).sort()).toEqual(app.get(McpServerHost).toolNames.sort());
     expect(tools.map((t) => t.name)).toContain('get_review_set');
-    expect(client.getInstructions()).toBe(STUDY_INSTRUCTIONS);
+    expect(client.getInstructions()).toBe(MCP_INSTRUCTIONS);
   });
 
   it('도구를 불러 DB에서 읽은 결과를 돌려준다', async () => {

@@ -7,22 +7,23 @@
     "node": "^24.15.0"
   },
   "scripts": {
-    "build": "nest build",
+    "build": "npm run build -w @growth-assistant/game-core && nest build && node scripts/inline-game-core.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "mcp": "GROWTH_ENV_FILE=${GROWTH_ENV_FILE:-../../.env} node dist/mcp-stdio.js",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "nest build && GROWTH_ENV_FILE=${GROWTH_ENV_FILE:-../../.env} node dist/migrate.js",
-    "db:seed": "nest build && GROWTH_ENV_FILE=${GROWTH_ENV_FILE:-../../.env} node dist/seed.js",
+    "db:migrate": "npm run build && GROWTH_ENV_FILE=${GROWTH_ENV_FILE:-../../.env} node dist/migrate.js",
+    "db:seed": "npm run build && GROWTH_ENV_FILE=${GROWTH_ENV_FILE:-../../.env} node dist/seed.js",
     "db:studio": "drizzle-kit studio",
-    "sync": "nest build && GROWTH_ENV_FILE=${GROWTH_ENV_FILE:-../../.env} node dist/sync.js",
-    "extract": "nest build && GROWTH_ENV_FILE=${GROWTH_ENV_FILE:-../../.env} node dist/extract.js",
-    "abstract": "nest build && GROWTH_ENV_FILE=${GROWTH_ENV_FILE:-../../.env} node dist/abstract.js",
-    "quiz": "nest build && GROWTH_ENV_FILE=${GROWTH_ENV_FILE:-../../.env} node dist/quiz.js",
+    "sync": "npm run build && GROWTH_ENV_FILE=${GROWTH_ENV_FILE:-../../.env} node dist/sync.js",
+    "extract": "npm run build && GROWTH_ENV_FILE=${GROWTH_ENV_FILE:-../../.env} node dist/extract.js",
+    "abstract": "npm run build && GROWTH_ENV_FILE=${GROWTH_ENV_FILE:-../../.env} node dist/abstract.js",
+    "quiz": "npm run build && GROWTH_ENV_FILE=${GROWTH_ENV_FILE:-../../.env} node dist/quiz.js",
     "mcp:http": "GROWTH_ENV_FILE=${GROWTH_ENV_FILE:-../../.env} node dist/mcp-http.js"
   },
   "dependencies": {
+    "@growth-assistant/game-core": "0.0.1",
     "@modelcontextprotocol/express": "2.0.2",
     "@modelcontextprotocol/ext-apps": "2.0.3",
     "@modelcontextprotocol/node": "2.1.1",
@@ -54,8 +55,10 @@
     "@types/node": "24.19.2",
     "@types/pg": "8.23.1",
     "drizzle-kit": "0.31.11",
+    "esbuild": "0.28.2",
     "testcontainers": "12.2.0",
     "typescript": "6.0.3",
+    "vite": "8.3.4",
     "vitest": "5.0.4"
   }
 }

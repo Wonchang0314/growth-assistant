@@ -1,0 +1,11 @@
+{
+  // 운영 서버가 import하는 JS와 타입 선언(dist). 개발·테스트는 exports의 growth-assistant:source 조건으로 src를 그대로 쓴다.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "declaration": true
+  },
+  "include": ["src"],
+  "exclude": ["**/*.spec.ts"]
+}

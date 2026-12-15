@@ -1,3 +1,4 @@
+import { defaultServerConditions } from 'vite';
 import { configDefaults, defineConfig } from 'vitest/config';
 
 const DB_TESTS = ['src/**/*.db.spec.ts', 'test/**/*.db.spec.ts'];
@@ -5,6 +6,8 @@ const DB_TESTS = ['src/**/*.db.spec.ts', 'test/**/*.db.spec.ts'];
 // 데코레이터 메타데이터(Nest 주입)는 Vite의 Oxc 변환기가 tsconfig.json 설정을 읽어 만든다.
 // 변환 결과가 캐시되므로 tsconfig의 데코레이터 옵션을 바꾸면 `npx vitest --clearCache`로 비운다.
 export default defineConfig({
+  // game-core를 빌드 없이 TS 소스로 쓴다(tsconfig.json의 customConditions와 같은 조건).
+  ssr: { resolve: { conditions: ['growth-assistant:source', ...defaultServerConditions] } },
   test: {
     projects: [
       {
