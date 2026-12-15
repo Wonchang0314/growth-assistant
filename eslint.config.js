@@ -4,7 +4,7 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   // .claude/worktrees는 다른 세션이 쓰는 git 워크트리다(그 안에서 따로 검사한다).
-  { ignores: ['dist/', 'coverage/', 'node_modules/', '.claude/worktrees/'] },
+  { ignores: ['**/dist/', '**/coverage/', '**/node_modules/', '.claude/worktrees/'] },
   eslint.configs.recommended,
   tseslint.configs.strictTypeChecked,
   {
@@ -25,7 +25,7 @@ export default tseslint.config(
   },
   {
     // ADR-0015: core는 기능 모듈(tutor)을 모른다.
-    files: ['src/core/**/*.ts'],
+    files: ['apps/server/src/core/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -55,5 +55,8 @@ function quizLayer(layer, layers, packages) {
   ];
   if (packages.length > 0)
     patterns.push({ group: packages, message: `quiz ${layer}는 이 라이브러리를 모른다 (ADR-0020)` });
-  return { files: [`src/tutor/quiz/${layer}/**/*.ts`], rules: { 'no-restricted-imports': ['error', { patterns }] } };
+  return {
+    files: [`apps/server/src/tutor/quiz/${layer}/**/*.ts`],
+    rules: { 'no-restricted-imports': ['error', { patterns }] },
+  };
 }

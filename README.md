@@ -26,7 +26,7 @@ npm run db:migrate && npm run db:seed
 npm run build && npm run mcp   # stdio MCP 서버 (보통은 Claude Desktop이 띄운다)
 ```
 
-명령 전체는 [`CLAUDE.md`](CLAUDE.md), 운영(Mac mini 배포, Claude Desktop 등록)은 [`docs/ops.md`](docs/ops.md)를 본다.
+npm workspaces 모노레포이고 서버 코드는 `apps/server`에 있다([ADR-0046](docs/adr/0046-game-pwa-monorepo.md)). 위 명령은 모두 레포 루트에서 실행한다. 명령 전체는 [`CLAUDE.md`](CLAUDE.md), 운영(Mac mini 배포, Claude Desktop 등록)은 [`docs/ops.md`](docs/ops.md)를 본다.
 
 ## 문서
 

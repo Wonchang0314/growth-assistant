@@ -4,7 +4,7 @@
 
 Claude Desktop에서 튜터링할 때 쓰는 Claude 프로젝트의 "지침(Instructions)"에 붙여 넣는 초안이다. 아래 `---` 사이의 본문만 복사한다.
 
-- MCP 서버의 `instructions`(`src/tutor/study/prompts/mcp-instructions.md`)는 서버가 연결된 모든 대화에 전달되므로 도구를 부르는 때와 교수 규칙만 둔다. 이 지침은 튜터 프로젝트 안의 대화에만 적용되므로 역할, 진행 방식, 형식을 둔다.
+- MCP 서버의 `instructions`(`apps/server/src/tutor/study/prompts/mcp-instructions.md`)는 서버가 연결된 모든 대화에 전달되므로 도구를 부르는 때와 교수 규칙만 둔다. 이 지침은 튜터 프로젝트 안의 대화에만 적용되므로 역할, 진행 방식, 형식을 둔다.
 - 둘 다 강제가 아니다. 정답 공개·채점처럼 점수에 영향을 주는 규칙은 서버가 지킨다 (설계 문서 7.5).
 - 실제 대화에서 써 보고 고친다. 고친 내용은 이 파일에도 반영한다.
 

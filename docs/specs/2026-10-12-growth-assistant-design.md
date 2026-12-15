@@ -131,7 +131,7 @@
 ### 모듈 구조 (초안)
 
 ```
-src/
+apps/server/src/     # npm workspaces 모노레포의 서버 워크스페이스 (ADR-0046)
 ├── mcp-stdio.ts     # MCP 진입점 (Claude Desktop이 띄움)
 ├── mcp-http.ts      # MCP HTTP 진입점, Nest HTTP 앱 (/mcp, /healthz, 원격 커넥터의 바탕, 4단계), 예약 작업 (5단계)
 ├── core
@@ -175,7 +175,7 @@ concept_edge   from_id, to_id, type (PREREQUISITE | PART_OF | RELATED)
 
 - 간선 방향: `PART_OF`는 from이 to의 하위 개념, `PREREQUISITE`는 from을 알려면 to를 먼저 알아야 함. `RELATED`는 방향이 없어 id가 작은 쪽을 from으로 한 번만 저장한다.
 - 선수 지식 체인과 근본 원인 탐색은 `WITH RECURSIVE` 쿼리로 조회한다. 학습 맥락에는 선수 개념을 2단계까지 싣는다.
-- 시드(`src/core/knowledge/seed/<트랙>.yaml`)는 `npm run db:seed`로 반영한다(배포 스크립트도 돌린다). 트랙은 키로, 개념은 이름으로 찾아 트랙·별칭·설명을 시드대로 고치고, 승인 상태는 건드리지 않는다. 시드 개념끼리의 관계는 YAML대로 맞추며(빠진 관계는 지움), YAML에서 빠진 시드 개념(관계 포함)과 트랙은 지우고, 수집·대화에서 생긴 개념은 남긴다(ADR-0022). 학습 기록이나 경험 카드가 연결된 개념을 지우려 하면 적재 전체가 취소된다. 그래서 트랙을 통째로 바꿀 때는 학습 상태를 먼저 지우는 데이터 마이그레이션을 둔다. `0015_reset_curriculum`(ADR-0042)과 `0016_reset_design_curriculum`(ADR-0044)이 `quiz_attempt` → `quiz_question` → `review_plan` → `concept_mastery` → `study_note_concept` → `study_note` → `experience_concept` → `decision_case_concept` → `concept_edge` → `concept` → `track` 순서로 지우고, 원문·청크·경험 카드·판단 사례·OAuth·예약 작업 기록·LLM 호출 로그·`app_setting`은 남긴다.
+- 시드(`apps/server/src/core/knowledge/seed/<트랙>.yaml`)는 `npm run db:seed`로 반영한다(배포 스크립트도 돌린다). 트랙은 키로, 개념은 이름으로 찾아 트랙·별칭·설명을 시드대로 고치고, 승인 상태는 건드리지 않는다. 시드 개념끼리의 관계는 YAML대로 맞추며(빠진 관계는 지움), YAML에서 빠진 시드 개념(관계 포함)과 트랙은 지우고, 수집·대화에서 생긴 개념은 남긴다(ADR-0022). 학습 기록이나 경험 카드가 연결된 개념을 지우려 하면 적재 전체가 취소된다. 그래서 트랙을 통째로 바꿀 때는 학습 상태를 먼저 지우는 데이터 마이그레이션을 둔다. `0015_reset_curriculum`(ADR-0042)과 `0016_reset_design_curriculum`(ADR-0044)이 `quiz_attempt` → `quiz_question` → `review_plan` → `concept_mastery` → `study_note_concept` → `study_note` → `experience_concept` → `decision_case_concept` → `concept_edge` → `concept` → `track` 순서로 지우고, 원문·청크·경험 카드·판단 사례·OAuth·예약 작업 기록·LLM 호출 로그·`app_setting`은 남긴다.
 - 주제와 관련된 개념은 이름·별칭 매칭으로 고른다(`matchConcepts`). 주제 전체·단어와 같은 이름·별칭이 먼저이고, 주제 단어가 이름 안에 들어 있는 개념이 뒤다. 한글 단어 끝의 조사는 떼고도 비교하고, 2글자 영문 단어는 이름 안에서 찾지 않는다. 영문 별칭은 다른 영문 단어 안에서 걸리지 않게 단어 경계에서만 찾는다("nest"가 "nested" 안에서 걸리지 않게).
 
 ### 5.2 Memory: 원문, 청크, 경험 카드
@@ -340,7 +340,7 @@ Notion 수집은 꺼 두었다(ADR-0042). 아래 백필·증분 동기화 정책
 
 | 단계 | 승인 방식 |
 |---|---|
-| 초기 시드 (커리큘럼: 트랙별 상위 개념과 강의 한 편 크기의 개념 + 관계) | 사용자가 정한 학습 목표로 Claude가 YAML(`src/core/knowledge/seed/<트랙>.yaml`)을 만들고 사용자가 검토한다(ADR-0022). 세부 개념은 수집 때 `PART_OF` 하위로 붙어 자동 승인된다 |
+| 초기 시드 (커리큘럼: 트랙별 상위 개념과 강의 한 편 크기의 개념 + 관계) | 사용자가 정한 학습 목표로 Claude가 YAML(`apps/server/src/core/knowledge/seed/<트랙>.yaml`)을 만들고 사용자가 검토한다(ADR-0022). 세부 개념은 수집 때 `PART_OF` 하위로 붙어 자동 승인된다 |
 | 일회성 백필 | **조건부 자동 승인.** 기존 개념의 `PART_OF` 하위이면서 확신이 높으면 자동으로 `ACTIVE` 처리하고, 애매한 것은 승인 대기로 둔다. Claude 앱에서 "승인 대기 개념 보여줘"라고 하면 `list_pending_concepts`·`review_concept` 도구로 승인·거절·병합한다 |
 | 정기 증분 동기화 | **자동 승인** + 안전장치 |
 | 대화에서 나온 개념 | 증분 동기화와 같은 정책 |
@@ -600,7 +600,7 @@ claude -p --output-format stream-json --verbose --model <용도별 설정>
 
 MCP 서버의 `instructions`(연결 시 Claude에 전달)와 튜터용 Claude 프로젝트 지침에 같은 규칙을 둔다. 둘 다 강제는 아니므로, 점수에 영향을 주는 부분(정답 공개, 채점)은 서버가 지킨다.
 
-- 서버 `instructions`(`src/tutor/study/prompts/mcp-instructions.md`)는 서버가 연결된 모든 대화에 전달된다. 학습과 상관없는 대화에서는 도구를 부르지 않게 하고, 도구를 부르는 때·학습 기록 쓰는 법·교수 규칙만 둔다.
+- 서버 `instructions`(`apps/server/src/tutor/study/prompts/mcp-instructions.md`)는 서버가 연결된 모든 대화에 전달된다. 학습과 상관없는 대화에서는 도구를 부르지 않게 하고, 도구를 부르는 때·학습 기록 쓰는 법·교수 규칙만 둔다.
 - Claude 프로젝트 지침(`docs/claude-project-instructions.md`, 사용자가 프로젝트에 붙여 넣음)은 튜터 프로젝트 안의 대화에만 적용된다. 역할, 진행 방식(대화 시작, 묻는 각도, 내 프로젝트와 연결), 형식을 둔다.
 - 퀴즈 규칙(아래 마지막 항목)은 3단계에서 퀴즈 도구와 함께 두 지침에 넣는다.
 
@@ -740,7 +740,7 @@ EMA(x) = 첫 응답이면 x, 그 뒤로 0.4·x + 0.6·이전 값  (최근 4~5번
 | MCP 도구 | 유스케이스는 MCP 없이 테스트. 도구 등록·입력 검증·결과 형식은 MCP SDK 클라이언트를 메모리 전송으로 붙여 확인한다(정답이 결과에 새지 않는지 포함) |
 | 프롬프트 품질 (추출, 판단 사례 추상화, 출제, 변형 출제, 검증) | 정답이 정해진 소규모 평가 세트 + 수동 평가 스크립트. 프롬프트를 바꿀 때마다 실행. 판단 사례는 손으로 확인한 10~20개로 불변 조건 보존, 회사 정보 누출, 정답 단일성을 본다 |
 | 패턴 게이트 | 단위 테스트: 패턴별 통과·거부, 역할 설명으로 치환된 문장은 통과 |
-| OAuth 인가 (7.7) | PKCE·CIMD 검사·토큰 수명·화면 이스케이프는 단위 테스트. 흐름 전체(메타데이터 → authorize → 구글 → 동의 → token → `/mcp` → 리프레시 회전 → 재사용 탐지, 401 헤더, 거절, 허용되지 않은 이메일)는 HTTP 앱을 띄워 가짜 구글·CIMD 어댑터로 시험한다(`test/oauth.db.spec.ts`). 실제 구글·Claude 연결은 수동으로 확인한다 |
+| OAuth 인가 (7.7) | PKCE·CIMD 검사·토큰 수명·화면 이스케이프는 단위 테스트. 흐름 전체(메타데이터 → authorize → 구글 → 동의 → token → `/mcp` → 리프레시 회전 → 재사용 탐지, 401 헤더, 거절, 허용되지 않은 이메일)는 HTTP 앱을 띄워 가짜 구글·CIMD 어댑터로 시험한다(`apps/server/test/oauth.db.spec.ts`). 실제 구글·Claude 연결은 수동으로 확인한다 |
 | Claude 앱 연동 | 맥미니 Claude Desktop에서 수동 점검 체크리스트(`docs/manual-check.md`)로 확인 (도구 호출, 학습 기록, 퀴즈 풀이) |
 
 ---
