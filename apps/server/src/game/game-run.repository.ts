@@ -9,9 +9,13 @@ import { gameRun } from './game-run.schema.js';
 type Row = typeof gameRun.$inferSelect;
 
 /** jsonb 열은 game-core·게임 모듈 스키마로 읽을 때 한 번 파싱한다. */
-const jsonColumns = z.object({ decisions: z.array(decisionSchema), rewinds: z.array(rewindSchema) });
+const jsonColumns = z.object({
+  decisions: z.array(decisionSchema),
+  rewinds: z.array(rewindSchema),
+  firstPicks: z.array(decisionSchema),
+});
 
-export type GameRun = Omit<Row, 'decisions' | 'rewinds'> & z.infer<typeof jsonColumns>;
+export type GameRun = Omit<Row, keyof z.infer<typeof jsonColumns>> & z.infer<typeof jsonColumns>;
 
 @Injectable()
 export class GameRunRepository {
@@ -47,7 +51,9 @@ export class GameRunRepository {
   /** 판 하나를 잠그고 읽은 뒤 [change]가 돌려준 값으로 고친다. 같은 판을 동시에 저장해도 차례로 처리한다. */
   async update(
     id: number,
-    change: (run: GameRun) => Pick<GameRun, 'status' | 'decisions' | 'rewinds' | 'finishedAt'> | undefined,
+    change: (
+      run: GameRun,
+    ) => Pick<GameRun, 'status' | 'decisions' | 'rewinds' | 'firstPicks' | 'finishedAt'> | undefined,
     now: Date,
   ): Promise<GameRun> {
     return this.db.transaction(async (tx) => {

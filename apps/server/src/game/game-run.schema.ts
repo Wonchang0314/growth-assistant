@@ -7,8 +7,9 @@ export const GAME_RUN_STATUSES = ['PLAYING', 'FINISHED', 'ABANDONED'] as const;
 export type GameRunStatus = (typeof GAME_RUN_STATUSES)[number];
 
 /**
- * 게임 판(런) 하나의 기록 (ADR-0047). 결정 목록이 원본이고 결과는 game-core 엔진으로 다시 계산한다.
- * 되돌린 경로는 결정 목록이 줄어든 저장마다 하나씩 쌓는다. 버린 판(ABANDONED)도 지우지 않는다.
+ * 설계 훈련 회차 하나의 기록 (ADR-0047·0049). 결정 목록이 원본이고 결과는 game-core 엔진으로 다시 계산한다.
+ * 되돌린 경로는 결정 목록이 줄어든 저장마다 하나씩 쌓는다. 처음 선택(`first_picks`)은 턴마다 처음 고른 결정이고,
+ * 등급과 학습 기록은 이것으로 매긴다. 버린 회차(ABANDONED)도 지우지 않는다.
  */
 export const gameRun = pgTable(
   'game_run',
@@ -18,8 +19,10 @@ export const gameRun = pgTable(
     status: varchar('status', { length: 16, enum: GAME_RUN_STATUSES }).notNull(),
     decisions: jsonb('decisions').$type<Decision[]>().notNull(),
     rewinds: jsonb('rewinds').$type<Rewind[]>().notNull(),
+    firstPicks: jsonb('first_picks').$type<Decision[]>().notNull().default([]),
     startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+    /** 처음 끝난 시각. 끝난 뒤 되돌려 진행 중이 되어도 지우지 않는다. */
     finishedAt: timestamp('finished_at', { withTimezone: true }),
   },
   (t) => [

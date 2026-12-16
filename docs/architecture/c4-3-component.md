@@ -1,6 +1,6 @@
 # C4 레벨 3: 컴포넌트 (NestJS 애플리케이션)
 
-코드는 npm workspaces 모노레포의 서버 워크스페이스 `apps/server/src/`에 있다(ADR-0046). `core`는 여러 기능 모듈이 공유하는 기반이고, `tutor`는 첫 기능 모듈이고, `game`은 데이터 모델링 학습 게임 모듈이다(ADR-0047). 이후 `career` 모듈(이력서·포트폴리오)이 `core`를 공유하며 추가될 예정이다.
+코드는 npm workspaces 모노레포의 서버 워크스페이스 `apps/server/src/`에 있다(ADR-0046). `core`는 여러 기능 모듈이 공유하는 기반이고, `tutor`는 첫 기능 모듈이고, `game`은 데이터 모델링 설계 훈련(게이미피케이션 시나리오 퀴즈) 모듈이다(ADR-0047·0049). 이후 `career` 모듈(이력서·포트폴리오)이 `core`를 공유하며 추가될 예정이다.
 
 ```mermaid
 flowchart TB
@@ -23,11 +23,12 @@ flowchart TB
         outreach["outreach<br/>새벽 준비, 학습 알림 (StudyNotifier → ntfy)"]
     end
 
-    game["game<br/>데이터 모델링 게임: 채팅 카드·전체 화면 뷰, 판 기록, 복기 자료<br/>(결과는 packages/game-core 엔진)"]
+    game["game<br/>설계 훈련: 채팅 카드·전체 화면 뷰, 회차 기록, 끝나면 학습 기록<br/>(결과·판정은 packages/game-core 엔진)"]
 
     mcp -.->|"@McpTool() 탐색"| game
     mcp -.->|"@McpTool() 탐색"| study
     mcp -.->|"@McpTool() 탐색"| quiz
+    game -->|"끝난 회차 학습 기록"| study
     scheduler -.->|"@ScheduledJob() 탐색"| outreach
     scheduler -->|"예약 작업 실패 알림"| logging
     llm -->|"인증 만료 알림"| logging
@@ -57,7 +58,7 @@ flowchart TB
 ## 의존 규칙
 
 - `tutor` → `core` 방향으로만 의존한다. `core`는 `tutor`를 모른다.
-- `game`은 `core`(DB, 시계, MCP 도구 탐색)와 워크스페이스 패키지 `@growth-assistant/game-core`(시나리오 스키마, 결과 규칙 엔진)에만 의존하고 `tutor`를 모른다. 복기 뒤 학습 기록은 Claude가 `record_study_note`로 남긴다. 게임 화면은 같은 엔진을 빌드 때 HTML에 묶어 넣어 탭하자마자 결과를 계산하고, 서버는 저장할 때 다시 계산해 검증한다(ADR-0047·0048).
+- `game`은 `core`(DB, 시계, MCP 도구 탐색), 워크스페이스 패키지 `@growth-assistant/game-core`(시나리오 스키마, 결과·판정 엔진), 그리고 `tutor/study`의 `StudyNoteService`에 의존한다. 회차가 처음 끝나면 서버가 처음 고른 선택 기준 등급과 최선이 아닌 선택의 이유로 학습 기록을 남겨 복습 일정에 넣는다(ADR-0049). 설계 훈련 화면은 같은 엔진을 빌드 때 HTML에 묶어 넣어 탭하자마자 결과와 판정을 계산하고, 서버는 저장할 때 다시 계산해 검증한다(ADR-0047·0048).
 - `tutor` 하위 모듈끼리는 화살표 방향으로만 의존한다. 순환 의존을 만들지 않는다.
 - 유스케이스는 MCP SDK 객체를 받지 않는다. 도구 처리기가 zod로 검증된 값을 넘기고, 결과를 요약 텍스트와 구조화된 내용으로 돌려준다.
 - `core/mcp`는 `@McpTool()`이 붙은 provider를 `DiscoveryService`로 모아 등록한다(점선: 의존이 아니라 탐색). 기능 모듈은 `core/mcp`를 import하지 않는다. `McpServerHost`는 연결(stdio)이나 HTTP 요청마다 도구를 모두 단 새 SDK 서버를 만들고, HTTP 앱에서는 `McpHttpController`(`/mcp`)가 `createMcpHandler`로 Streamable HTTP를 받는다. 진입점은 전송만 고른다. 처리기가 화면(`view`: `ui://` 주소와 HTML)을 가지면 `@modelcontextprotocol/ext-apps`의 서버 도우미로 도구에 MCP Apps 메타데이터(`_meta.ui.resourceUri`)를 붙이고 그 HTML을 리소스로 등록한다(`get_review_set`의 복습 카드, `start_game`의 게임 화면). 화면만 부르는 처리기(`appOnly`, 게임의 `load_game`·`begin_game_run`·`save_game_run`)에는 `_meta.ui.visibility: ['app']`을 달아 Claude에게는 보이지 않고 화면만 `tools/call`로 부른다. HTTP 앱의 루트 모듈(`McpHttpAppModule`)이 `/mcp` 컨트롤러, `core/auth`(OAuth 경로), `core/health`(`/healthz`), `/mcp` 앞의 미들웨어(Host·Origin 검사, `core/auth`의 Bearer 검사)를 모은다. `core/mcp`와 도구 처리기는 인증을 모른다.

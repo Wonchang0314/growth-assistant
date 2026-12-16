@@ -1,77 +1,180 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "normalization-01",
   "topic": "normalization",
+  "concept": "데이터 모델링",
   "title": "반찬 정기배송",
   "setting": {
     "summary": "동네 반찬 정기배송 서비스. 주문하면 며칠 뒤 고객 주소로 배송하고, 주문할 때 고객 등급으로 할인한다.",
     "scale": [
       "고객 12만 명",
       "월 주문 40만 건, 주문당 품목 평균 2개",
-      "1년 운영: orders 480만 행, order_items 960만 행"
+      "1년 운영하면 orders 480만 행, order_items 960만 행"
     ]
   },
   "baseSchema": [
-    { "table": "customers", "columns": ["id", "name", "phone", "address", "grade"] },
-    { "table": "products", "columns": ["id", "name", "price"] },
-    { "table": "orders", "columns": ["id", "customer_id", "status", "ordered_at"] },
-    { "table": "order_items", "columns": ["id", "order_id", "product_id", "quantity"] }
+    {
+      "table": "customers",
+      "columns": ["id", "name", "phone", "address", "grade"]
+    },
+    {
+      "table": "products",
+      "columns": ["id", "name", "price"]
+    },
+    {
+      "table": "orders",
+      "columns": ["id", "customer_id", "status", "ordered_at"]
+    },
+    {
+      "table": "order_items",
+      "columns": ["id", "order_id", "product_id", "quantity"]
+    }
   ],
   "metrics": [
-    { "id": "anomalies", "label": "정합성 이상", "unit": "행", "initial": 0 },
-    { "id": "reportSeconds", "label": "월간 리포트", "unit": "초", "initial": 12 },
-    { "id": "migrations", "label": "마이그레이션", "unit": "회", "initial": 0 },
-    { "id": "rowsTouched", "label": "손댄 행", "unit": "행", "initial": 0 }
+    {
+      "id": "anomalies",
+      "label": "어긋난 데이터",
+      "unit": "건",
+      "initial": 0,
+      "warn": 100,
+      "bad": 1000
+    },
+    {
+      "id": "reportSeconds",
+      "label": "월간 리포트 시간",
+      "unit": "초",
+      "initial": 12,
+      "warn": 2,
+      "bad": 10
+    },
+    {
+      "id": "migrations",
+      "label": "운영 중 스키마 변경",
+      "unit": "회",
+      "initial": 0,
+      "warn": 3,
+      "bad": 5
+    },
+    {
+      "id": "rowsTouched",
+      "label": "운영 중 고친 행",
+      "unit": "행",
+      "initial": 0,
+      "warn": 5000000,
+      "bad": 10000000
+    }
   ],
   "turns": [
     {
       "kind": "decision",
       "id": "t1",
       "title": "오픈 전날: 스키마 확정",
-      "situation": "내일 서비스를 연다. 개발자는 당신 혼자이고, 이 스키마로 1년을 운영한다.",
-      "task": "기본 스키마에 더 넣을 조각을 고른다. 더 넣은 조각은 주문할 때마다 함께 써야 하고, 넣지 않은 조각은 나중에 필요하면 운영 중에 마이그레이션으로 더한다.",
-      "facts": [
-        "고객이 주문하면 며칠 뒤 그 고객 주소로 배송한다",
-        "주문할 때 고객 등급으로 할인한다 (VIP 5%, GOLD 3%)",
-        "고객은 품목 단위로 부분 환불을 받을 수 있다",
-        "매달 재무팀이 매출 리포트와 할인 정산을 뽑는다",
-        "고객은 주소와 전화번호를, 회사는 상품 가격을 바꿀 수 있다"
-      ],
+      "situation": "내일 서비스를 연다. 개발자는 당신 혼자이고, 이 스키마로 1년을 운영한다. 고객이 주문하면 **며칠 뒤** 그 고객 주소로 배송하고, 주문할 때 고객 등급으로 할인한다. 고객은 앱에서 **내 주문 내역**을 보고, **품목 단위로 부분 환불**을 받을 수 있다. 재무팀은 매달 **기간별 매출 리포트**를 뽑는데, 지금 스키마로는 **12초** 걸리고 재무팀은 **2초 안**을 원한다. 회사는 **상품 가격**을 바꿀 수 있고, 고객 주소 변경 기능은 **다음 달에** 앱에 넣는다.",
+      "task": "기본 스키마에 더 넣을 것을 모두 고른다. 넣은 것은 주문할 때마다 함께 써야 하고, 넣지 않은 것은 필요하면 운영 중에 마이그레이션으로 더한다.",
+      "point": "주문할 때 정해지는 값(배송지, 단가, 낸 금액)은 나중에 바뀌는 원본과 별개의 사실이라 남긴다. 다른 테이블에서 셀 수 있는 값은 따로 두지 않는다.",
       "decision": {
         "mode": "multi",
         "options": [
           {
             "id": "O2",
             "label": "orders.ship_address",
-            "plain": "주문서에 '어디로 보낼지' 주소를 적어 둔다. 주문 순간 고객 주소를 복사한 값"
+            "plain": "주문서에 '어디로 보낼지' 주소를 적어 둔다. 주문 순간 고객 주소를 복사한 값",
+            "include": true,
+            "why": "주문 당시 배송지는 고객의 지금 주소와 별개의 사실이다. 없으면 이사한 고객의 지난 주문을 어디로 보냈는지 잃는다(5턴)."
           },
           {
-            "id": "O3",
-            "label": "orders.recipient_name, recipient_phone",
-            "plain": "주문서에 받는 사람 이름·전화를 적어 둔다. 주문 순간 고객 정보를 복사한 값"
+            "id": "O4",
+            "label": "orders.total_amount",
+            "plain": "주문서에 '총 얼마 냈는지' 합계를 적어 둔다",
+            "include": true,
+            "why": "실제로 결제한 금액에는 주문 당시 등급 할인이 들어 있어, 나중에 등급·가격이 바뀌면 품목에서 다시 계산할 수 없다. 리포트도 품목을 다 더하지 않고 이 값을 읽는다. 부분 환불은 따로 기록해 매출에서 뺀다."
           },
-          { "id": "O4", "label": "orders.total_amount", "plain": "주문서에 '총 얼마 냈는지' 합계를 적어 둔다" },
           {
             "id": "I3",
             "label": "order_items.unit_price",
-            "plain": "품목 줄마다 '이때 1개에 얼마였는지'를 적어 둔다(영수증 가격). 없으면 상품의 현재 가격표를 본다"
+            "plain": "품목 줄마다 '이때 1개에 얼마였는지'를 적어 둔다(영수증 가격). 없으면 상품의 현재 가격표를 본다",
+            "include": true,
+            "why": "가격이 오르면 지난 주문의 금액과 부분 환불이 새 가격으로 계산된다(3턴). 주문 당시 단가는 가격표와 별개의 사실이다."
           },
-          { "id": "K1", "label": "외래 키 제약", "plain": "없는 고객·없는 상품을 가리키는 주문을 DB가 거부하게 한다" },
-          { "id": "K2", "label": "인덱스 orders(customer_id)", "plain": "'이 고객의 주문'을 빨리 찾는 색인" },
-          { "id": "K3", "label": "인덱스 orders(ordered_at)", "plain": "'이 기간의 주문'을 빨리 찾는 색인" }
+          {
+            "id": "K1",
+            "label": "외래 키 제약",
+            "plain": "없는 고객·없는 상품을 가리키는 주문을 DB가 거부하게 한다",
+            "include": true,
+            "why": "가리키는 행이 없는 주문은 DB가 막는 것이 가장 싸다. 애플리케이션 코드가 빠뜨려도 막힌다."
+          },
+          {
+            "id": "K2",
+            "label": "인덱스 orders(customer_id)",
+            "plain": "'이 고객의 주문'을 빨리 찾는 색인",
+            "include": true,
+            "why": "고객 앱의 '내 주문 내역'과 주소 변경(2턴)이 모두 '이 고객의 주문'을 찾는다. PostgreSQL은 외래 키 컬럼에 색인을 저절로 만들지 않는다."
+          },
+          {
+            "id": "K3",
+            "label": "인덱스 orders(ordered_at)",
+            "plain": "'이 기간의 주문'을 빨리 찾는 색인",
+            "include": true,
+            "why": "기간별 매출 리포트는 기간으로 주문을 고른다. 이 색인이 없으면 매번 주문 전체를 훑는다."
+          },
+          {
+            "id": "C1",
+            "label": "customers.order_count",
+            "plain": "고객마다 지금까지 주문한 횟수를 적어 둔다",
+            "include": false,
+            "why": "주문 테이블에서 셀 수 있는 값이다. 따로 두면 주문·취소 때마다 함께 고쳐야 하고, 하나라도 놓치면 두 값이 어긋난다."
+          },
+          {
+            "id": "C2",
+            "label": "customers.last_ordered_at",
+            "plain": "고객마다 마지막으로 주문한 날짜를 적어 둔다",
+            "include": false,
+            "why": "주문 테이블의 가장 최근 ordered_at으로 알 수 있는 값이다. 따로 두면 주문·취소 때마다 함께 고쳐야 한다. 자주 쓰면 그때 색인으로 빠르게 한다."
+          }
         ]
       },
       "outcomes": [
-        { "text": "서비스를 열었다." },
         {
-          "when": { "picked": "O4" },
-          "text": "월간 리포트가 품목을 다 더하지 않고 주문 합계를 읽는다.",
-          "effects": [{ "metric": "reportSeconds", "op": "multiply", "value": 0.5 }]
+          "text": "서비스를 열었다."
         },
         {
-          "when": { "picked": "K3" },
+          "when": {
+            "picked": "O4"
+          },
+          "text": "월간 리포트가 품목을 다 더하지 않고 주문 합계를 읽는다.",
+          "effects": [
+            {
+              "metric": "reportSeconds",
+              "op": "multiply",
+              "value": 0.5
+            }
+          ]
+        },
+        {
+          "when": {
+            "picked": "K3"
+          },
           "text": "월간 리포트가 주문 날짜 색인으로 이번 달 주문만 찾는다.",
-          "effects": [{ "metric": "reportSeconds", "op": "multiply", "value": 0.25 }]
+          "effects": [
+            {
+              "metric": "reportSeconds",
+              "op": "multiply",
+              "value": 0.25
+            }
+          ]
+        },
+        {
+          "when": {
+            "picked": "C1"
+          },
+          "text": "주문을 넣거나 취소할 때마다 order_count를 함께 고친다. 첫 주에 취소 처리에서 고객 312명의 주문 수가 실제 주문과 어긋났다.",
+          "effects": [
+            {
+              "metric": "anomalies",
+              "op": "add",
+              "value": 312
+            }
+          ]
         }
       ]
     },
@@ -79,59 +182,130 @@
       "kind": "decision",
       "id": "t2",
       "title": "주소 변경 기능 추가",
-      "situation": "고객 앱에 주소 변경 기능을 넣는다. 이번 달 고객 2,600명이 주소를 바꾼다.",
+      "situation": "오픈 **5개월째**, 고객 앱에 주소 변경 기능을 넣는다(지금 orders **200만 행**). 이번 달 고객 **2,600명**이 주소를 바꾼다. 이 고객들에게는 아직 **배송 전인 주문 3,214건**과 **배송이 끝난 주문 41,900건**이 있다.",
       "task": "고객이 주소를 바꾸면 DB에서 무엇을 함께 고칠지 고른다.",
-      "facts": ["주소를 바꾸는 고객의 배송 전 주문 3,214건", "같은 고객의 배송이 끝난 주문 41,900건"],
+      "point": "배송 전 주문의 배송지는 아직 '보낼 곳'이라 새 주소를 따라가고, 배송이 끝난 주문의 배송지는 '보낸 곳'의 기록이라 그대로 둔다.",
       "decision": {
         "mode": "single",
         "options": [
-          { "id": "R2a", "label": "고객 주소만", "plain": "customers.address만 고친다" },
+          {
+            "id": "R2a",
+            "label": "고객 주소만",
+            "plain": "customers.address만 고친다",
+            "requires": {
+              "picked": "O2"
+            },
+            "grade": "WORST",
+            "why": "주문에 배송지를 복사해 두었으므로, 고객 주소만 고치면 배송 전 주문이 옛 주소로 나간다."
+          },
+          {
+            "id": "R2e",
+            "label": "고객 주소만",
+            "plain": "customers.address만 고친다",
+            "requires": {
+              "not": {
+                "picked": "O2"
+              }
+            },
+            "grade": "NOT_BAD",
+            "why": "배송 전 주문은 고객 주소를 읽어 새 주소로 잘 나간다. 하지만 주문에 배송지가 남지 않아, 이사한 고객의 지난 주문을 어디로 보냈는지 잃는다(5턴)."
+          },
           {
             "id": "R2b",
             "label": "고객 + 배송 전 주문",
             "plain": "customers.address와 아직 배송 전인 주문의 ship_address를 한 트랜잭션에서 함께 고친다",
-            "requires": { "picked": "O2" }
+            "requires": {
+              "picked": "O2"
+            },
+            "grade": "BEST",
+            "why": "아직 보내지 않은 주문만 새 주소를 따라간다. 배송이 끝난 주문에는 보낸 당시 주소가 남는다."
           },
           {
             "id": "R2c",
             "label": "고객 + 모든 주문",
             "plain": "customers.address와 그 고객의 모든 주문(배송 끝난 것 포함) ship_address를 함께 고친다",
-            "requires": { "picked": "O2" }
+            "requires": {
+              "picked": "O2"
+            },
+            "grade": "WORST",
+            "why": "배송이 끝난 주문의 배송지는 '그때 보낸 곳'의 기록이다. 새 주소로 덮으면 그 기록이 사라진다(5턴)."
           },
           {
             "id": "R2d",
             "label": "주문에 배송지 추가 + 배송 전 주문",
             "plain": "orders.ship_address를 추가해 지금 주소로 채우고, 주소가 바뀌면 배송 전 주문의 배송지도 함께 고친다",
-            "requires": { "not": { "picked": "O2" } }
+            "requires": {
+              "not": {
+                "picked": "O2"
+              }
+            },
+            "grade": "BEST",
+            "why": "1턴에서 빠뜨린 배송지를 지금 더한다. 큰 마이그레이션이 들고 지난 주문은 지금 주소로 채워질 수밖에 없지만, 주소 변경 기능을 넣기 전이라 아직 바뀐 주소는 없다. 이제부터 주문마다 보낸 곳이 남는다."
           }
         ]
       },
       "outcomes": [
         {
-          "when": { "all": [{ "picked": "R2a" }, { "not": { "picked": "O2" } }] },
+          "when": {
+            "picked": "R2e"
+          },
           "text": "배송 전 주문 3,214건이 고객 주소를 그대로 읽어 새 주소로 정상 출고됐다."
         },
         {
-          "when": { "all": [{ "picked": "R2a" }, { "picked": "O2" }] },
+          "when": {
+            "picked": "R2a"
+          },
           "text": "배송 전 주문 3,214건이 주문서에 남은 옛 주소로 출고됐다.",
-          "effects": [{ "metric": "anomalies", "op": "add", "value": 3214 }]
-        },
-        {
-          "when": { "picked": "R2b" },
-          "text": "배송 전 주문 3,214건의 배송지를 함께 고쳐 모두 새 주소로 출고됐다. 배송이 끝난 주문에는 보낸 당시 주소가 남아 있다.",
-          "effects": [{ "metric": "rowsTouched", "op": "add", "value": 3214 }]
-        },
-        {
-          "when": { "picked": "R2c" },
-          "text": "그 고객의 주문 45,114건의 배송지를 모두 새 주소로 고쳤다. 배송 전 주문은 새 주소로 출고됐다.",
-          "effects": [{ "metric": "rowsTouched", "op": "add", "value": 45114 }]
-        },
-        {
-          "when": { "picked": "R2d" },
-          "text": "주문에 배송지 컬럼을 더해 480만 행을 지금 주소로 채웠다. 배송 전 주문 3,214건은 새 주소로 출고됐다.",
           "effects": [
-            { "metric": "migrations", "op": "add", "value": 1 },
-            { "metric": "rowsTouched", "op": "add", "value": 4803214 }
+            {
+              "metric": "anomalies",
+              "op": "add",
+              "value": 3214
+            }
+          ]
+        },
+        {
+          "when": {
+            "picked": "R2b"
+          },
+          "text": "배송 전 주문 3,214건의 배송지를 함께 고쳐 모두 새 주소로 출고됐다. 배송이 끝난 주문에는 보낸 당시 주소가 남아 있다.",
+          "effects": [
+            {
+              "metric": "rowsTouched",
+              "op": "add",
+              "value": 3214
+            }
+          ]
+        },
+        {
+          "when": {
+            "picked": "R2c"
+          },
+          "text": "그 고객의 주문 45,114건의 배송지를 모두 새 주소로 고쳤다. 배송 전 주문은 새 주소로 출고됐다.",
+          "effects": [
+            {
+              "metric": "rowsTouched",
+              "op": "add",
+              "value": 45114
+            }
+          ]
+        },
+        {
+          "when": {
+            "picked": "R2d"
+          },
+          "text": "주문에 배송지 컬럼을 더해 200만 행을 지금 주소로 채웠다. 배송 전 주문 3,214건은 새 주소로 출고됐다.",
+          "effects": [
+            {
+              "metric": "migrations",
+              "op": "add",
+              "value": 1
+            },
+            {
+              "metric": "rowsTouched",
+              "op": "add",
+              "value": 2000000
+            }
           ]
         }
       ]
@@ -140,140 +314,315 @@
       "kind": "decision",
       "id": "t3",
       "title": "가격 인상 공지",
-      "situation": "재료비가 올라 다음 주부터 전 품목 가격을 8% 올린다.",
+      "situation": "오픈 **6개월째**, 재료비가 올라 다음 주부터 전 품목 가격을 **8%** 올린다. **오픈 뒤 첫 가격 변경**이다(지금 order_items **480만 행**). 인상 뒤에도 지난 주문의 **품목 단위 부분 환불**이 들어오고(**1,120건** 예상), 재무팀은 **지난달 매출 리포트**를 다시 뽑는다.",
       "task": "가격 인상을 DB에 어떻게 반영할지 고른다.",
-      "facts": [
-        "인상 뒤에도 지난 주문의 품목 단위 부분 환불이 들어온다 (1,120건 예상)",
-        "재무팀은 지난달 매출 리포트를 다시 뽑는다"
-      ],
+      "point": "환불과 지난 매출은 그때 가격으로 계산해야 한다. 주문에 그때 가격이 남아 있으면 가격표는 마음대로 바꿀 수 있다.",
       "decision": {
         "mode": "single",
         "options": [
-          { "id": "R3a", "label": "가격만 올린다", "plain": "products.price를 새 가격으로 고친다" },
+          {
+            "id": "R3a",
+            "label": "가격만 올린다",
+            "plain": "products.price를 새 가격으로 고친다",
+            "requires": {
+              "picked": "I3"
+            },
+            "grade": "BEST",
+            "why": "주문 품목에 그때 단가가 있으니 가격표만 바꾸면 된다. 지난 주문은 자기 단가로 계산된다."
+          },
+          {
+            "id": "R3d",
+            "label": "가격만 올린다",
+            "plain": "products.price를 새 가격으로 고친다",
+            "requires": {
+              "not": {
+                "picked": "I3"
+              }
+            },
+            "grade": "WORST",
+            "why": "주문 품목에 그때 단가가 없어 지난 주문이 가격표를 읽는다. 인상 뒤 환불과 지난 매출이 새 가격으로 계산된다."
+          },
           {
             "id": "R3b",
             "label": "주문 단가 추가 후 올린다",
             "plain": "올리기 전에 order_items.unit_price를 추가해 지금 가격으로 채운다",
-            "requires": { "not": { "picked": "I3" } }
+            "requires": {
+              "not": {
+                "picked": "I3"
+              }
+            },
+            "grade": "BEST",
+            "why": "1턴에서 빠뜨린 단가를 인상 전에 더한다. 가격이 처음 바뀌는 때라 지금 가격으로 채우면 지난 주문의 단가가 맞다."
           },
           {
             "id": "R3c",
             "label": "가격 이력 테이블",
-            "plain": "product_prices(상품, 가격, 적용 시작일)를 만들어 가격이 바뀔 때마다 한 줄씩 쌓는다"
+            "plain": "product_prices(상품, 가격, 적용 시작일)를 만들어 가격이 바뀔 때마다 한 줄씩 쌓는다",
+            "grade": "NOT_BAD",
+            "why": "금액은 맞게 나온다. 하지만 주문의 금액을 알 때마다 주문 날짜로 이력을 찾아야 해서 조회가 복잡하고 느려진다. 주문에 단가를 남기는 편이 단순하다."
           }
         ]
       },
       "outcomes": [
         {
-          "when": { "any": [{ "picked": "I3" }, { "picked": "R3b" }, { "picked": "R3c" }] },
+          "when": {
+            "any": [
+              {
+                "picked": "I3"
+              },
+              {
+                "picked": "R3b"
+              },
+              {
+                "picked": "R3c"
+              }
+            ]
+          },
           "text": "인상 뒤 부분 환불 1,120건이 모두 주문 당시 가격으로 처리됐다."
         },
         {
-          "when": { "all": [{ "picked": "R3a" }, { "not": { "picked": "I3" } }] },
-          "text": "인상 뒤 부분 환불 1,120건이 새 가격으로 과다 환불됐다.",
-          "effects": [{ "metric": "anomalies", "op": "add", "value": 1120 }]
-        },
-        {
-          "when": { "all": [{ "picked": "R3a" }, { "not": { "picked": "I3" } }, { "not": { "picked": "O4" } }] },
-          "text": "다시 뽑은 지난달 매출이 8% 늘어 있었다. 지난 주문 40만 건의 금액이 새 가격으로 계산된다.",
-          "effects": [{ "metric": "anomalies", "op": "add", "value": 400000 }]
-        },
-        {
-          "when": { "picked": "R3b" },
-          "text": "order_items 960만 행에 지금 단가를 채웠다.",
+          "when": {
+            "picked": "R3d"
+          },
+          "text": "인상 뒤 부분 환불 1,120건이 새 가격으로 과다 환불됐다(1턴에서 주문 단가를 남기지 않아서).",
           "effects": [
-            { "metric": "migrations", "op": "add", "value": 1 },
-            { "metric": "rowsTouched", "op": "add", "value": 9600000 }
+            {
+              "metric": "anomalies",
+              "op": "add",
+              "value": 1120
+            }
           ]
         },
         {
-          "when": { "picked": "R3c" },
-          "text": "가격 이력 테이블을 만들고 8% 인상을 새 줄로 쌓았다.",
-          "effects": [{ "metric": "migrations", "op": "add", "value": 1 }]
+          "when": {
+            "all": [
+              {
+                "picked": "R3d"
+              },
+              {
+                "not": {
+                  "picked": "O4"
+                }
+              }
+            ]
+          },
+          "text": "다시 뽑은 지난달 매출이 8% 늘어 있었다. 지난 주문 40만 건의 금액이 새 가격으로 계산된다.",
+          "effects": [
+            {
+              "metric": "anomalies",
+              "op": "add",
+              "value": 400000
+            }
+          ]
         },
         {
-          "when": { "all": [{ "picked": "R3c" }, { "not": { "picked": "O4" } }, { "not": { "picked": "I3" } }] },
+          "when": {
+            "picked": "R3b"
+          },
+          "text": "order_items 480만 행에 지금 단가를 채운 뒤 가격을 올렸다.",
+          "effects": [
+            {
+              "metric": "migrations",
+              "op": "add",
+              "value": 1
+            },
+            {
+              "metric": "rowsTouched",
+              "op": "add",
+              "value": 4800000
+            }
+          ]
+        },
+        {
+          "when": {
+            "picked": "R3c"
+          },
+          "text": "가격 이력 테이블을 만들고 8% 인상을 새 줄로 쌓았다.",
+          "effects": [
+            {
+              "metric": "migrations",
+              "op": "add",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "when": {
+            "all": [
+              {
+                "picked": "R3c"
+              },
+              {
+                "not": {
+                  "picked": "O4"
+                }
+              },
+              {
+                "not": {
+                  "picked": "I3"
+                }
+              }
+            ]
+          },
           "text": "월간 리포트가 품목마다 주문 날짜에 맞는 가격을 가격 이력에서 찾느라 느려졌다.",
-          "effects": [{ "metric": "reportSeconds", "op": "multiply", "value": 1.3 }]
+          "effects": [
+            {
+              "metric": "reportSeconds",
+              "op": "multiply",
+              "value": 1.3
+            }
+          ]
         }
       ]
     },
     {
       "kind": "decision",
       "id": "t4",
-      "title": "월간 리포트가 너무 느리다",
-      "situation": "재무팀이 매일 여러 번 돌리는 월간 등급별 매출 리포트가 느리다. 재무팀은 2초 안이면 좋겠다고 한다.",
-      "task": "리포트를 어떻게 빠르게 할지 고른다.",
-      "facts": [
-        "리포트는 이번 달 주문을 ordered_at으로 고르고, customers와 조인해 등급을 붙이고, 등급별로 금액을 더한다",
-        "orders 480만 행, customers 12만 행"
-      ],
+      "title": "등급별 매출 리포트",
+      "situation": "오픈 **9개월째**, 재무팀이 매출 리포트를 **등급별로** 나눠 달라고 한다. 분기마다 이 리포트의 '등급별 매출 × 할인율'로 **할인 정산**을 맞춘다. 할인은 **주문할 때의 등급**으로 깎아 주고, 고객 등급은 **분기마다 다시 매긴다**. 리포트는 하루에도 여러 번 돌고, 지금 orders는 **360만 행**, customers는 12만 행이다.",
+      "task": "리포트에 등급을 어떻게 붙일지 고른다.",
+      "point": "리포트가 '어느 시점의 값'으로 세야 하는지 먼저 본다. 할인 정산은 주문 당시 등급으로 맞춰야 하고, 그다음이 속도다.",
       "decision": {
         "mode": "single",
         "options": [
-          { "id": "R4a", "label": "ordered_at 인덱스", "plain": "orders(ordered_at)에 인덱스를 추가한다" },
+          {
+            "id": "R4j",
+            "label": "customers와 조인",
+            "plain": "리포트 쿼리에서 customers와 조인해 등급을 붙인다",
+            "grade": "WORST",
+            "why": "조인하면 지금 등급으로 센다. 할인은 주문 당시 등급으로 깎았으므로, 등급이 바뀐 고객의 주문은 정산과 어긋난다(7턴). 조인 비용으로 리포트도 느려진다."
+          },
           {
             "id": "R4b",
-            "label": "주문에 등급 복제",
-            "plain": "orders.customer_grade를 추가해 조인을 없앤다. 기존 480만 행은 고객의 현재 등급으로 채우고, 새 주문은 주문할 때 등급을 적는다"
+            "label": "주문에 등급 남기기",
+            "plain": "orders.customer_grade를 추가한다. 기존 360만 행은 고객의 현재 등급으로 채우고, 새 주문은 주문할 때 등급을 적는다",
+            "grade": "BEST",
+            "why": "주문 당시 등급은 할인이 정해진 근거라 주문에 남길 사실이고, 조인도 필요 없다. 다만 처음 채우는 기존 행은 현재 등급이라, 그동안 등급이 바뀐 고객의 지난 주문은 정확하지 않을 수 있다."
           },
           {
             "id": "R4c",
             "label": "월별 집계 테이블",
-            "plain": "월·등급별 합계 테이블을 만들어 새벽 배치로 채운다. 리포트는 이 테이블만 읽는다(오늘 주문은 내일 반영)"
-          },
-          { "id": "R4d", "label": "그대로 둔다", "plain": "아무것도 바꾸지 않는다" }
+            "plain": "월·등급별 합계 테이블을 만들어 새벽 배치로 채운다. 리포트는 이 테이블만 읽는다(오늘 주문은 내일 반영)",
+            "grade": "BEST",
+            "why": "가장 빠르고, 매일 그날 등급으로 집계해 굳히므로 정산과 맞는다. 대신 오늘 주문은 내일 반영되고, 처음 만들 때 지난 달들은 현재 등급으로 계산된다. 주문 하나하나의 등급은 알 수 없다."
+          }
         ]
       },
       "outcomes": [
         {
-          "when": { "all": [{ "picked": "R4a" }, { "not": { "picked": "K3" } }] },
-          "text": "주문 날짜 인덱스를 추가했다.",
+          "when": {
+            "picked": "R4j"
+          },
+          "text": "리포트가 customers와 조인해 지금 등급을 붙인다. 조인이 더해져 리포트가 느려졌다.",
           "effects": [
-            { "metric": "migrations", "op": "add", "value": 1 },
-            { "metric": "reportSeconds", "op": "multiply", "value": 0.25 }
+            {
+              "metric": "reportSeconds",
+              "op": "multiply",
+              "value": 3
+            }
           ]
         },
         {
-          "when": { "all": [{ "picked": "R4a" }, { "picked": "K3" }] },
-          "text": "같은 인덱스가 이미 있어 달라진 것이 없다."
-        },
-        {
-          "when": { "picked": "R4b" },
-          "text": "주문에 등급 컬럼을 더하고 기존 480만 행을 고객의 현재 등급으로 채웠다. 리포트가 customers를 조인하지 않는다.",
+          "when": {
+            "picked": "R4b"
+          },
+          "text": "주문에 등급 컬럼을 더하고 기존 360만 행을 고객의 현재 등급으로 채웠다. 리포트가 조인 없이 주문의 등급으로 센다.",
           "effects": [
-            { "metric": "migrations", "op": "add", "value": 1 },
-            { "metric": "rowsTouched", "op": "add", "value": 4800000 },
-            { "metric": "reportSeconds", "op": "multiply", "value": 0.5 }
+            {
+              "metric": "migrations",
+              "op": "add",
+              "value": 1
+            },
+            {
+              "metric": "rowsTouched",
+              "op": "add",
+              "value": 3600000
+            }
           ]
         },
         {
-          "when": { "picked": "R4c" },
+          "when": {
+            "picked": "R4c"
+          },
           "text": "월별 등급 집계 테이블을 만들었다. 오늘 들어온 주문은 내일 새벽 배치 뒤에 반영된다.",
           "effects": [
-            { "metric": "migrations", "op": "add", "value": 1 },
-            { "metric": "reportSeconds", "op": "set", "value": 0.05 }
+            {
+              "metric": "migrations",
+              "op": "add",
+              "value": 1
+            },
+            {
+              "metric": "reportSeconds",
+              "op": "set",
+              "value": 0.05
+            }
           ]
-        },
-        { "when": { "picked": "R4d" }, "text": "리포트를 그대로 두었다." }
+        }
       ]
     },
     {
       "kind": "event",
       "id": "t5",
       "title": "택배 분실 클레임",
-      "situation": "지난달 배송분에서 분실 클레임 380건이 들어왔다. 그중 52건은 그 뒤에 이사한 고객이다.",
-      "facts": ["클레임을 처리하려면 그 주문을 당시 어디로 보냈는지 알아야 한다"],
+      "situation": "지난달 배송분에서 분실 클레임 **380건**이 들어왔다. 그중 **52건**은 그 뒤에 이사한 고객이다. 클레임을 처리하려면 그 주문을 **당시 어디로 보냈는지** 알아야 한다.",
       "outcomes": [
         {
           "when": {
-            "any": [{ "all": [{ "not": { "picked": "O2" } }, { "not": { "picked": "R2d" } }] }, { "picked": "R2c" }]
+            "all": [
+              {
+                "not": {
+                  "picked": "O2"
+                }
+              },
+              {
+                "not": {
+                  "picked": "R2d"
+                }
+              }
+            ]
           },
-          "text": "52건은 당시 배송지를 알 수 없다. 배송이 끝난 주문 41,900건의 배송지가 새 주소로 보인다.",
-          "effects": [{ "metric": "anomalies", "op": "add", "value": 41900 }]
+          "text": "52건은 당시 배송지를 알 수 없다. 주문에 배송지가 없어 이사한 고객의 지난 주문 41,900건이 새 주소로 보인다(1턴·2턴에서 주문에 배송지를 남기지 않아서).",
+          "effects": [
+            {
+              "metric": "anomalies",
+              "op": "add",
+              "value": 41900
+            }
+          ]
         },
         {
-          "when": { "all": [{ "any": [{ "picked": "O2" }, { "picked": "R2d" }] }, { "not": { "picked": "R2c" } }] },
+          "when": {
+            "picked": "R2c"
+          },
+          "text": "52건은 당시 배송지를 알 수 없다. 배송이 끝난 주문 41,900건의 배송지가 새 주소로 덮여 있다(2턴에서 모든 주문의 배송지를 고쳐서).",
+          "effects": [
+            {
+              "metric": "anomalies",
+              "op": "add",
+              "value": 41900
+            }
+          ]
+        },
+        {
+          "when": {
+            "all": [
+              {
+                "any": [
+                  {
+                    "picked": "O2"
+                  },
+                  {
+                    "picked": "R2d"
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "picked": "R2c"
+                }
+              }
+            ]
+          },
           "text": "380건 모두 주문에 남은 배송지로 당시 어디로 보냈는지 확인했다."
         }
       ]
@@ -282,33 +631,86 @@
       "kind": "decision",
       "id": "t6",
       "title": "분기 등급 재산정",
-      "situation": "분기가 끝나 고객 등급을 다시 매긴다. 고객 18,400명의 등급이 바뀐다.",
+      "situation": "분기가 끝나 고객 등급을 다시 매긴다. 고객 **18,400명**의 등급이 바뀐다. 이 고객들이 지난 분기에 낸 주문은 **61,300건**이고, 할인은 **주문할 때의 등급**으로 이미 적용됐다.",
       "task": "등급 변경을 어디까지 반영할지 고른다.",
-      "facts": ["이 고객들이 지난 분기에 낸 주문은 61,300건이다", "할인은 주문할 때의 등급으로 이미 적용됐다"],
+      "point": "남겨 둔 값을 원본에 맞출지는 그 값의 뜻이 정한다. 지금 상태면 맞추고, 사건 당시의 기록이면 맞추지 않는다.",
       "decision": {
         "mode": "single",
         "options": [
-          { "id": "R6a", "label": "고객 등급만", "plain": "customers.grade만 고친다" },
+          {
+            "id": "R6a",
+            "label": "고객 등급만",
+            "plain": "customers.grade만 고친다",
+            "grade": "BEST",
+            "why": "고객 등급은 지금 상태라 고친다. 주문이나 집계에 남긴 등급은 그때 할인의 근거라 그대로 둔다."
+          },
           {
             "id": "R6b",
             "label": "등급이 담긴 곳 모두",
-            "plain": "customers.grade를 고치고, 등급을 담아 둔 다른 곳(주문의 등급 컬럼, 지난 집계)도 새 등급으로 맞춘다"
+            "plain": "customers.grade를 고치고, 등급을 담아 둔 다른 곳(주문의 등급 컬럼, 지난 집계)이 있으면 그곳도 새 등급으로 맞춘다",
+            "grade": "WORST",
+            "why": "주문·집계의 등급은 '그때 할인한 등급'의 기록이다. 새 등급으로 맞추면 이미 깎아 준 할인과 리포트가 어긋난다(7턴). 담아 둔 곳이 없어 결과가 같더라도 판단이 틀렸다."
           }
         ]
       },
       "outcomes": [
-        { "when": { "picked": "R6a" }, "text": "18,400명의 등급을 바꿨다." },
         {
-          "when": { "all": [{ "picked": "R6b" }, { "picked": "R4b" }] },
-          "text": "18,400명의 등급을 바꾸고 그 고객 주문의 등급 컬럼 73만 6천 행도 새 등급으로 맞췄다.",
-          "effects": [{ "metric": "rowsTouched", "op": "add", "value": 736000 }]
+          "when": {
+            "picked": "R6a"
+          },
+          "text": "18,400명의 등급을 바꿨다."
         },
         {
-          "when": { "all": [{ "picked": "R6b" }, { "picked": "R4c" }] },
+          "when": {
+            "all": [
+              {
+                "picked": "R6b"
+              },
+              {
+                "picked": "R4b"
+              }
+            ]
+          },
+          "text": "18,400명의 등급을 바꾸고 그 고객 주문의 등급 컬럼 73만 6천 행도 새 등급으로 맞췄다.",
+          "effects": [
+            {
+              "metric": "rowsTouched",
+              "op": "add",
+              "value": 736000
+            }
+          ]
+        },
+        {
+          "when": {
+            "all": [
+              {
+                "picked": "R6b"
+              },
+              {
+                "picked": "R4c"
+              }
+            ]
+          },
           "text": "18,400명의 등급을 바꾸고 지난 달들의 월별 집계를 새 등급으로 다시 계산했다."
         },
         {
-          "when": { "all": [{ "picked": "R6b" }, { "not": { "picked": "R4b" } }, { "not": { "picked": "R4c" } }] },
+          "when": {
+            "all": [
+              {
+                "picked": "R6b"
+              },
+              {
+                "not": {
+                  "picked": "R4b"
+                }
+              },
+              {
+                "not": {
+                  "picked": "R4c"
+                }
+              }
+            ]
+          },
           "text": "등급을 담은 다른 곳이 없어 18,400명의 고객 등급만 바뀌었다."
         }
       ]
@@ -317,81 +719,102 @@
       "kind": "event",
       "id": "t7",
       "title": "재무팀 정산 점검",
-      "situation": "재무팀이 지난 분기 등급 할인을 정산한다. 리포트의 '등급별 매출 × 할인율'을 실제로 깎아 준 할인액과 맞춰 본다.",
+      "situation": "재무팀이 지난 분기 등급 할인을 정산한다. 리포트의 **'등급별 매출 × 할인율'**을 **실제로 깎아 준 할인액**과 맞춰 본다.",
       "outcomes": [
         {
-          "when": { "all": [{ "any": [{ "picked": "R4b" }, { "picked": "R4c" }] }, { "picked": "R6a" }] },
+          "when": {
+            "all": [
+              {
+                "any": [
+                  {
+                    "picked": "R4b"
+                  },
+                  {
+                    "picked": "R4c"
+                  }
+                ]
+              },
+              {
+                "picked": "R6a"
+              }
+            ]
+          },
           "text": "등급이 바뀐 고객의 주문 61,300건까지 모두 일치했다."
         },
         {
-          "when": { "not": { "all": [{ "any": [{ "picked": "R4b" }, { "picked": "R4c" }] }, { "picked": "R6a" }] } },
-          "text": "등급이 바뀐 고객의 주문 61,300건에서 정산이 어긋났다. 리포트는 새 등급으로 셌고, 할인은 주문할 때의 등급으로 이미 깎아 줬다.",
-          "effects": [{ "metric": "anomalies", "op": "add", "value": 61300 }]
+          "when": {
+            "all": [
+              {
+                "not": {
+                  "picked": "R4b"
+                }
+              },
+              {
+                "not": {
+                  "picked": "R4c"
+                }
+              }
+            ]
+          },
+          "text": "등급이 바뀐 고객의 주문 61,300건에서 정산이 어긋났다. 리포트는 customers를 조인해 새 등급으로 셌고, 할인은 주문할 때의 등급으로 이미 깎아 줬다(4턴에서 주문 당시 등급을 남기지 않아서).",
+          "effects": [
+            {
+              "metric": "anomalies",
+              "op": "add",
+              "value": 61300
+            }
+          ]
+        },
+        {
+          "when": {
+            "all": [
+              {
+                "any": [
+                  {
+                    "picked": "R4b"
+                  },
+                  {
+                    "picked": "R4c"
+                  }
+                ]
+              },
+              {
+                "picked": "R6b"
+              }
+            ]
+          },
+          "text": "등급이 바뀐 고객의 주문 61,300건에서 정산이 어긋났다. 남겨 둔 등급을 새 등급으로 덮어, 리포트는 새 등급으로 셌다(6턴에서 남긴 등급까지 맞춰서).",
+          "effects": [
+            {
+              "metric": "anomalies",
+              "op": "add",
+              "value": 61300
+            }
+          ]
         }
       ]
     }
   ],
-  "decisiveTurns": [
-    { "turnId": "t1", "why": "주문에 '그때의 값'(배송지, 단가)을 남기는지가 2·3·5턴의 결과를 정한다" },
-    {
-      "turnId": "t4",
-      "why": "등급을 주문 시점의 기록으로 남기는 방법(복제 컬럼, 집계)을 고르는지가 7턴 정산을 정한다"
-    },
-    { "turnId": "t6", "why": "복제·집계해 둔 등급을 현재 등급에 다시 맞추면 그때의 기록이 사라져 7턴 정산이 어긋난다" }
-  ],
   "principles": [
     {
       "id": "p1",
-      "statement": "같은 사실을 두 곳에 두면 원본이 바뀔 때 복제본이 따로 남는다(갱신 이상). 복제한다면 누가 언제 맞출지 정해야 한다.",
-      "wrongBeliefs": ["참조(조인)로 두면 언제나 안전하다"],
-      "turnIds": ["t2", "t6"]
+      "statement": "같은 사실을 두 곳에 두면 원본이 바뀔 때 복제본이 따로 남는다. 셀 수 있는 값은 따로 두지 않고, 복제한다면 누가 언제 맞출지 정한다.",
+      "turnIds": ["t1"]
     },
     {
       "id": "p2",
-      "statement": "'그때의 값'은 현재 값의 중복이 아니라 별개의 사실이다(주문 시 배송지·단가·등급). 스냅샷은 정규화 위반이 아니다.",
-      "wrongBeliefs": ["주문에 주소를 넣는 것은 중복이라 정규화 위반이다"],
+      "statement": "'그때의 값'(주문 당시 배송지·단가·등급)은 현재 값의 중복이 아니라 별개의 사실이다. 스냅샷은 정규화 위반이 아니다.",
       "turnIds": ["t1", "t3", "t5", "t7"]
     },
     {
       "id": "p3",
-      "statement": "역정규화는 읽기 비용을 쓰기·정합성 비용으로 옮기는 거래다. 인덱스·집계 같은 다른 수단을 먼저 본다.",
-      "wrongBeliefs": ["역정규화는 항상 정합성을 해친다", "느리면 일단 컬럼을 복제한다"],
-      "turnIds": ["t4"]
+      "statement": "읽기를 빠르게 하는 방법(색인, 집계, 복제)은 리포트가 '어느 시점의 값'으로 세야 하는지까지 보고 고른다.",
+      "turnIds": ["t1", "t4", "t7"]
     },
     {
       "id": "p4",
-      "statement": "복제한 값을 원본에 맞출지는 그 값의 뜻이 정한다. 현재 상태면 맞추고, 사건 당시의 기록이면 맞추지 않는다.",
-      "wrongBeliefs": ["복제 컬럼은 항상 원본과 동기화해야 한다"],
-      "turnIds": ["t6", "t7"]
-    }
-  ],
-  "debrief": [
-    {
-      "id": "q1",
-      "question": "7턴의 정산 결과는 왜 그렇게 나왔나?",
-      "principleIds": ["p2", "p4"],
-      "hints": [
-        "재무팀은 두 숫자를 맞춰 봤다: ⓐ 리포트의 '등급별 매출 × 할인율', ⓑ 실제로 깎아 준 할인액.",
-        "ⓑ는 언제의 등급으로 계산됐고, ⓐ는 언제의 등급으로 셌나?"
-      ]
-    },
-    {
-      "id": "q2",
-      "question": "1턴에서 주문에 배송지와 단가를 남겼나? 그것은 같은 값을 두 곳에 두는 '중복'인가? 그 대가는?",
-      "principleIds": ["p1", "p2"],
-      "hints": [
-        "customers.address는 '지금 사는 곳', orders.ship_address는 '그때 보낸 곳'이다.",
-        "고객이 이사하면 배송이 끝난 주문의 배송지는 바뀌어야 하나?"
-      ]
-    },
-    {
-      "id": "q3",
-      "question": "6턴에서 등급이 담긴 곳을 모두 새 등급으로 맞췄다면 7턴에 무슨 일이 생겼을까?",
-      "principleIds": ["p3", "p4"],
-      "hints": [
-        "고객 쪽은 이미 끝난 일이다. 할인은 주문할 때 깎아 줬다.",
-        "다시 계산하면 ⓐ 리포트와 ⓑ 실제 할인액 중 무엇이 바뀌고 무엇이 그대로인가?"
-      ]
+      "statement": "남겨 둔 값을 원본에 맞출지는 그 값의 뜻이 정한다. 지금 상태면 맞추고, 사건 당시의 기록이면 맞추지 않는다.",
+      "turnIds": ["t2", "t6", "t7"]
     }
   ]
 }

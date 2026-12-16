@@ -1,23 +1,24 @@
-import type { Decision } from '@growth-assistant/game-core';
+import type { Decision, Scenario } from '@growth-assistant/game-core';
 import { Injectable } from '@nestjs/common';
 import { Clock } from '../core/clock/clock.js';
-import { describeRewinds, describeTimeline, replay, rewindBetween } from './game-run.js';
+import { StudyNoteService } from '../tutor/study/study-note.service.js';
+import { describeGrades, describeRewinds, describeTimeline, missedPoints, replay, rewindBetween } from './game-run.js';
 import { GameRunRepository, type GameRun } from './game-run.repository.js';
-import { PLAY_SCENARIO, SCENARIO, turnNumber, type PlayScenario } from './scenario.js';
+import { SCENARIO, turnNumber } from './scenario.js';
 
-/** 화면이 이어 하는 데 쓰는 판의 상태. 결과는 화면이 같은 엔진으로 다시 계산한다. */
-export type RunState = Pick<GameRun, 'id' | 'status' | 'decisions' | 'rewinds'>;
+/** 화면이 이어 하는 데 쓰는 회차의 상태. 결과와 판정은 화면이 같은 엔진으로 다시 계산한다. */
+export type RunState = Pick<GameRun, 'id' | 'status' | 'decisions' | 'rewinds' | 'firstPicks'>;
 
-export type Debrief = { kind: 'NO_RUN' } | { kind: 'NOT_FINISHED'; at: number } | { kind: 'READY'; text: string };
-
+/** 설계 훈련 (ADR-0047·0049). 회차 기록, 저장할 때 다시 계산해 검증하기, 회차가 처음 끝나면 학습 기록 남기기. */
 @Injectable()
 export class GameService {
   constructor(
     private readonly runs: GameRunRepository,
+    private readonly studyNotes: StudyNoteService,
     private readonly clock: Clock,
   ) {}
 
-  /** 채팅 카드에 보일 것: 시나리오 제목·턴 종류와 가장 최근 판의 진행(지금 턴 번호, 되돌린 횟수). */
+  /** 채팅 카드에 보일 것: 시나리오 제목·턴 종류와 가장 최근 회차의 진행(지금 턴 번호, 되돌린 횟수). */
   async overview() {
     const run = await this.runs.latest(SCENARIO.id);
     return {
@@ -28,13 +29,13 @@ export class GameService {
     };
   }
 
-  /** 화면이 플레이에 쓰는 시나리오(복기 정보 뺌)와 가장 최근 판. */
-  async load(): Promise<{ scenario: PlayScenario; run: RunState | undefined }> {
+  /** 화면이 쓰는 시나리오(등급 포함)와 가장 최근 회차. */
+  async load(): Promise<{ scenario: Scenario; run: RunState | undefined }> {
     const run = await this.runs.latest(SCENARIO.id);
-    return { scenario: PLAY_SCENARIO, run: run && state(run) };
+    return { scenario: SCENARIO, run: run && state(run) };
   }
 
-  /** 새 판. 진행 중인 판이 있으면 버린 판으로 닫는다(기록은 남김). */
+  /** 새 회차. 진행 중인 회차가 있으면 버린 회차로 닫는다(기록은 남김). */
   async begin(): Promise<RunState> {
     return state(await this.runs.begin(SCENARIO.id, this.clock.now()));
   }
@@ -42,63 +43,57 @@ export class GameService {
   /**
    * 화면이 계산해 보여 준 결정 목록을 저장한다. 화면의 결과를 믿지 않고 같은 엔진으로 다시 계산해 받지 않는 목록이면 던진다.
    * 같은 목록을 다시 보내면(재시도) 아무것도 바꾸지 않는다. 목록이 줄었으면 되돌린 경로를 하나 남긴다.
-   * 판이 끝났으면 대화 맥락에 남길 글(`context`)을 함께 돌려준다.
+   * 처음 고른 턴의 결정은 처음 선택에 더한다. 회차가 처음 끝나면 학습 기록을 남기고, 대화 맥락에 남길 글(`context`)을 함께 돌려준다.
    */
   async save({ runId, decisions, seen }: { runId: number; decisions: Decision[]; seen?: string }) {
     const run = replay(SCENARIO, decisions);
     const latest = await this.runs.latest(SCENARIO.id);
     if (latest?.id !== runId)
-      throw new Error(`지난 판(${runId})은 고칠 수 없다. 가장 최근 판은 ${latest?.id ?? '없음'}`);
+      throw new Error(`지난 회차(${runId})는 고칠 수 없다. 가장 최근 회차는 ${latest?.id ?? '없음'}`);
 
     const now = this.clock.now();
+    // 아래 콜백이 채운다. 지역 변수면 린트가 콜백 안 대입을 보지 못한다.
+    const outcome = { firstFinish: false };
     const saved = await this.runs.update(
       runId,
       (stored) => {
-        if (stored.status === 'ABANDONED') throw new Error(`버린 판(${runId})은 고칠 수 없다`);
+        if (stored.status === 'ABANDONED') throw new Error(`버린 회차(${runId})는 고칠 수 없다`);
         const rewind = rewindBetween(SCENARIO, { before: stored.decisions, after: decisions, seen });
         const unchanged = rewind === undefined && stored.decisions.length === decisions.length;
         if (unchanged) return undefined;
         const finished = run.next === undefined;
+        outcome.firstFinish = finished && stored.finishedAt === null;
+        const decided = new Set(stored.firstPicks.map((d) => d.turnId));
         return {
           decisions,
           rewinds: rewind ? [...stored.rewinds, { ...rewind, at: now.toISOString() }] : stored.rewinds,
+          firstPicks: [...stored.firstPicks, ...decisions.filter((d) => !decided.has(d.turnId))],
           status: finished ? 'FINISHED' : 'PLAYING',
-          finishedAt: finished ? (stored.finishedAt ?? now) : null,
+          // 처음 끝난 시각. 끝난 뒤 되돌려도 지우지 않아, 다시 끝나도 학습 기록을 또 남기지 않는다.
+          finishedAt: stored.finishedAt ?? (finished ? now : null),
         };
       },
       now,
     );
+    if (outcome.firstFinish) await this.recordStudyNote(saved);
     return { run: state(saved), ...(saved.status === 'FINISHED' && { context: finishedContext(saved) }) };
   }
 
-  /** 가장 최근 판의 복기 자료. 끝나지 않은 판에는 결정적인 턴·핵심 원리·질문을 주지 않는다. */
-  async debrief(): Promise<Debrief> {
-    const run = await this.runs.latest(SCENARIO.id);
-    if (!run) return { kind: 'NO_RUN' };
-    if (run.status !== 'FINISHED') return { kind: 'NOT_FINISHED', at: position(run.decisions) };
-    const n = (turnId: string) => turnNumber(SCENARIO, turnId);
-    const text = [
-      `데이터 모델링 게임 복기 자료 (판 ${run.id}, "${SCENARIO.title}", ${SCENARIO.turns.length}턴)`,
-      `## 타임라인\n${describeTimeline(SCENARIO, run.decisions)}`,
-      `## 되돌린 경로\n${describeRewinds(SCENARIO, run.rewinds)}`,
-      `## 복기 질문 (하나씩 묻고, 답이 빗나갈 때만 힌트를 한 단계씩)\n${SCENARIO.debrief
-        .map((q, i) => `${i + 1}. ${q.question}\n${q.hints.map((h, j) => `   힌트 ${j + 1}: ${h}`).join('\n')}`)
-        .join('\n')}`,
-      `## 결정적인 턴 (질문을 마친 뒤 공개)\n${SCENARIO.decisiveTurns.map((d) => `- ${n(d.turnId)}턴: ${d.why}`).join('\n')}`,
-      `## 핵심 원리 (질문을 마친 뒤 공개, 판정 기준)\n${SCENARIO.principles
-        .map(
-          (p) =>
-            `- ${p.statement} (드러나는 턴: ${p.turnIds.map((t) => `${n(t)}턴`).join(', ')})\n` +
-            `  흔한 틀린 믿음: ${p.wrongBeliefs.join(' / ')}`,
-        )
-        .join('\n')}`,
-    ].join('\n\n');
-    return { kind: 'READY', text };
+  /** 처음 선택 기준 등급과, 최선이 아닌 선택의 이유를 헷갈린 점으로 남긴다(ADR-0049). 복습 일정에도 들어간다. */
+  private async recordStudyNote(run: GameRun) {
+    const confusedPoints = missedPoints(SCENARIO, run.firstPicks);
+    await this.studyNotes.record({
+      topic: `설계 훈련: ${SCENARIO.title}`,
+      summary: `설계 훈련 "${SCENARIO.title}"을 마쳤다. 처음 고른 선택 기준 턴별 등급:\n${describeGrades(SCENARIO, run.firstPicks)}`,
+      confusedPoints,
+      answerRevealed: false,
+      concepts: [{ name: SCENARIO.concept, signal: confusedPoints.length > 0 ? 'CONFUSED' : 'DISCUSSED' }],
+    });
   }
 }
 
-function state({ id, status, decisions, rewinds }: GameRun): RunState {
-  return { id, status, decisions, rewinds };
+function state({ id, status, decisions, rewinds, firstPicks }: GameRun): RunState {
+  return { id, status, decisions, rewinds, firstPicks };
 }
 
 /** 지금 고를 턴의 번호. 끝났으면 마지막 턴 번호. */
@@ -109,9 +104,9 @@ function position(decisions: readonly Decision[]): number {
 
 function finishedContext(run: GameRun): string {
   return [
-    `데이터 모델링 게임 판이 끝났다 (판 ${run.id}, "${SCENARIO.title}", 주제: ${SCENARIO.topic}).`,
-    describeTimeline(SCENARIO, run.decisions),
+    `설계 훈련 회차가 끝났다 (회차 ${run.id}, "${SCENARIO.title}", 개념: ${SCENARIO.concept}). 학습 기록은 서버가 남겼다.`,
+    `처음 고른 선택 기준 등급:\n${describeGrades(SCENARIO, run.firstPicks)}`,
+    `마지막 경로:\n${describeTimeline(SCENARIO, run.decisions)}`,
     `되돌린 경로: ${describeRewinds(SCENARIO, run.rewinds)}`,
-    '사용자가 "복기하자"라고 하면 get_game_debrief를 불러 복기한다. 그 전에는 결정적인 턴이나 정답을 말하지 않는다.',
   ].join('\n');
 }

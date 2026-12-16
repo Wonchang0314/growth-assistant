@@ -88,18 +88,17 @@ describe('McpAppModule (MCP 클라이언트로 도구 호출)', () => {
 
     // Notion 수집을 꺼서 수집·경험 카드·판단 사례 도구는 등록하지 않는다(ADR-0042).
     expect(names).toEqual([
-      'begin_game_run',
-      'get_game_debrief',
+      'begin_design_drill',
       'get_learning_context',
       'get_review_set',
       'get_weakness',
       'list_pending_concepts',
-      'load_game',
+      'load_design_drill',
       'record_study_note',
       'report_question',
       'review_concept',
-      'save_game_run',
-      'start_game',
+      'save_design_drill',
+      'start_design_drill',
       'submit_answer',
       'update_quiz_guideline',
     ]);
@@ -108,30 +107,30 @@ describe('McpAppModule (MCP 클라이언트로 도구 호출)', () => {
     expect(tools.find((t) => t.name === 'record_study_note')?.annotations?.readOnlyHint).toBe(false);
   });
 
-  it('start_game은 게임 화면(ui://)을 달고, 화면 전용 도구로 판을 저장하며, 끝나기 전 get_game_debrief는 복기 자료를 주지 않는다', async () => {
+  it('start_design_drill은 설계 훈련 화면(ui://)을 달고, 화면 전용 도구로 회차를 저장하며 엔진이 받지 않는 목록은 거부한다', async () => {
     const { tools } = await client.listTools();
-    const uri = 'ui://growth-assistant/game.html';
+    const uri = 'ui://growth-assistant/design-drill.html';
     const view = await client.readResource({ uri });
 
-    const begun = await client.callTool({ name: 'begin_game_run', arguments: {} });
+    const begun = await client.callTool({ name: 'begin_design_drill', arguments: {} });
     const runId = z.object({ run: z.object({ id: z.number() }) }).parse(begun.structuredContent).run.id;
     const saved = await client.callTool({
-      name: 'save_game_run',
+      name: 'save_design_drill',
       arguments: { runId, decisions: [{ turnId: 't1', optionIds: [] }] },
     });
     const rejected = await client.callTool({
-      name: 'save_game_run',
+      name: 'save_design_drill',
       arguments: { runId, decisions: [{ turnId: 't2', optionIds: [] }] },
     });
-    const debrief = await client.callTool({ name: 'get_game_debrief', arguments: {} });
 
-    expect(tools.find((t) => t.name === 'start_game')?._meta).toMatchObject({ ui: { resourceUri: uri } });
-    for (const name of ['load_game', 'begin_game_run', 'save_game_run'])
+    expect(tools.find((t) => t.name === 'start_design_drill')?._meta).toMatchObject({ ui: { resourceUri: uri } });
+    for (const name of ['load_design_drill', 'begin_design_drill', 'save_design_drill'])
       expect(tools.find((t) => t.name === name)?._meta).toMatchObject({ ui: { visibility: ['app'] } });
-    expect(JSON.stringify(view.contents[0])).toContain('save_game_run');
-    expect(saved.structuredContent).toMatchObject({ run: { id: runId, status: 'PLAYING' } });
+    expect(JSON.stringify(view.contents[0])).toContain('save_design_drill');
+    expect(saved.structuredContent).toMatchObject({
+      run: { id: runId, status: 'PLAYING', firstPicks: [{ turnId: 't1', optionIds: [] }] },
+    });
     expect(rejected.isError).toBe(true);
-    expect(JSON.stringify(debrief.content)).toContain('아직 진행 중');
   });
 
   it('get_review_set은 정답 없이 문제를 복습 카드(ui://)와 글로 내고, submit_answer가 채점해 다음 복습일을 알려 준다', async () => {
