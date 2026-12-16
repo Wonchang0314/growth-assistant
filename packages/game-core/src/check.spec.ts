@@ -70,10 +70,12 @@ describe('validateScenario', () => {
       }),
     ],
     [
-      'decisive-without-effect',
-      '3턴은 뒤 턴의 결과를 바꾸지 않는데 결정적인 턴이라고 적었다',
+      'no-best',
+      '배송지를 남긴 경로에서 2턴에 최선이 없다',
       broken((s) => {
-        s.decisiveTurns.push({ turnId: 't3', why: '틀린 표시' });
+        const turn = decisionTurn(s, 't2');
+        if (turn.decision.mode === 'single')
+          for (const o of turn.decision.options) if (o.grade === 'BEST') o.grade = 'NOT_BAD';
       }),
     ],
   ])('%s: %s', (code, _, scenario) => {

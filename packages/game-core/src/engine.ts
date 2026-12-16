@@ -1,7 +1,10 @@
 // 엔진은 게임 화면(브라우저)에도 묶여 들어가므로 타입만 import한다. zod를 런타임에 끌어오면 화면이 수백 KB 커진다.
-import type { Condition, Decision, DecisionTurn, Option, Outcome, Scenario } from './schema.js';
+import type { Condition, Decision, DecisionTurn, Grade, Metric, Option, Outcome, Scenario } from './schema.js';
 
 export type Metrics = Record<string, number>;
+
+/** 결정 하나의 판정. 복수 선택은 틀린 보기(넣어야 했는데 빠뜨림 + 넣지 않아도 됐는데 넣음)도 준다. */
+export type Verdict = { grade: Grade; wrong: string[] };
 
 export type TurnResult = {
   turnId: string;
@@ -9,9 +12,61 @@ export type TurnResult = {
   picked: string[];
   /** 맞은 결과 규칙의 문장, 시나리오에 적힌 순서대로. */
   texts: string[];
-  /** 이 턴을 마친 뒤의 계기판. */
+  /** 이 턴을 마친 뒤의 지표. */
   metrics: Metrics;
+  /** 결정 턴의 판정. 이벤트 턴은 없다. */
+  verdict: Verdict | undefined;
 };
+
+export type MetricStatus = 'OK' | 'WARN' | 'BAD';
+
+/** 지표는 모두 낮을수록 좋다. `warn` 이상이면 주의, `bad` 이상이면 장애. */
+export function metricStatus(metric: Pick<Metric, 'warn' | 'bad'>, value: number): MetricStatus {
+  if (value >= metric.bad) return 'BAD';
+  if (value >= metric.warn) return 'WARN';
+  return 'OK';
+}
+
+/**
+ * 결정을 판정한다 (ADR-0049). 단일 선택은 고른 선택지의 등급이다.
+ * 복수 선택은 고를 수 있었던 보기마다 넣어야 했는지와 비교해 틀린 수가 0이면 최선, 1~2면 낫배드, 3 이상이면 최악이다.
+ */
+export function judge(turn: DecisionTurn, optionIds: readonly string[], pickedBefore: ReadonlySet<string>): Verdict {
+  if (turn.decision.mode === 'single') {
+    const grade = turn.decision.options.find((o) => o.id === optionIds[0])?.grade;
+    if (grade === undefined) throw new Error(`${turn.id}: 고르지 않았거나 없는 선택지 ${optionIds.join(', ')}`);
+    return { grade, wrong: [] };
+  }
+  const shown = new Set(availableOptions(turn, pickedBefore).map((o) => o.id));
+  const wrong = turn.decision.options
+    .filter((o) => shown.has(o.id) && o.include !== optionIds.includes(o.id))
+    .map((o) => o.id);
+  return { grade: gradeByWrongCount(wrong.length), wrong };
+}
+
+export type JudgedPick = Decision & { verdict: Verdict };
+
+/**
+ * 턴마다 처음 고른 결정의 판정 (ADR-0049, 되돌려 다시 골라도 기록은 처음 선택으로 한다). 시나리오 순서대로 돌려준다.
+ * 처음 선택들은 되돌리기 때문에 한 경로가 아닐 수 있어, 앞 턴들의 처음 선택을 고른 것으로 보고 판정한다.
+ */
+export function judgeFirstPicks(scenario: Scenario, firstPicks: readonly Decision[]): JudgedPick[] {
+  const picked = new Set<string>();
+  const judged: JudgedPick[] = [];
+  for (const turn of scenario.turns) {
+    const first = firstPicks.find((d) => d.turnId === turn.id);
+    if (turn.kind !== 'decision' || first === undefined) continue;
+    judged.push({ ...first, verdict: judge(turn, first.optionIds, picked) });
+    for (const optionId of first.optionIds) picked.add(optionId);
+  }
+  return judged;
+}
+
+function gradeByWrongCount(count: number): Grade {
+  if (count === 0) return 'BEST';
+  if (count <= 2) return 'NOT_BAD';
+  return 'WORST';
+}
 
 export type Run = {
   results: TurnResult[];
@@ -46,6 +101,7 @@ export function playRun(scenario: Scenario, decisions: readonly Decision[]): Pla
 
   for (const turn of scenario.turns) {
     let turnPicks: string[] = [];
+    let verdict: Verdict | undefined;
     if (turn.kind === 'decision') {
       const decision = decisions[pending];
       if (decision === undefined) return { ok: true, run: { results, metrics, next: turn } };
@@ -54,6 +110,7 @@ export function playRun(scenario: Scenario, decisions: readonly Decision[]): Pla
       const problem = invalidPick(turn, decision.optionIds, picked);
       if (problem !== undefined) return { ok: false, turnId: turn.id, reason: problem };
       turnPicks = decision.optionIds;
+      verdict = judge(turn, turnPicks, picked);
       pending += 1;
     }
     for (const optionId of turnPicks) picked.add(optionId);
@@ -63,7 +120,7 @@ export function playRun(scenario: Scenario, decisions: readonly Decision[]): Pla
       metrics,
       matched.flatMap((o) => o.effects),
     );
-    results.push({ turnId: turn.id, picked: turnPicks, texts: matched.map((o) => o.text), metrics });
+    results.push({ turnId: turn.id, picked: turnPicks, texts: matched.map((o) => o.text), metrics, verdict });
   }
 
   if (pending < decisions.length)

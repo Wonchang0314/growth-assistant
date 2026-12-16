@@ -1,6 +1,6 @@
 # ADR-0047: 데이터 모델링 학습 게임 화면을 PWA 대신 MCP Apps(Claude 앱 안 전체 화면 뷰)로 만든다
 
-- 상태: 채택
+- 상태: 일부 대체됨 (결정 2의 계기판·요구사항, 결정 4 → [ADR-0049](0049-design-drill-graded-turns.md))
 - 날짜: 2026-12-15
 - ADR-0046의 결정 1(PWA, Cloudflare Pages, IndexedDB), 결정 3의 `/api/game/...` HTTP 경로, 결정 5의 서버 `claude -p` 복기 판정, 결정 6의 3단계(최소 PWA)를 대체한다. 모노레포(`apps/server`·`packages/game-core`)와 결과 규칙 엔진을 서버·화면이 함께 쓰는 것은 그대로다.
 

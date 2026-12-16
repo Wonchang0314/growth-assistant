@@ -19,15 +19,15 @@
 
 ## 레포 구조
 
-npm workspaces 모노레포다(ADR-0046). 워크스페이스는 `apps/server`와 `packages/game-core`다. 게임 화면은 PWA 대신 서버의 MCP Apps 뷰로 만든다(ADR-0047).
+npm workspaces 모노레포다(ADR-0046). 워크스페이스는 `apps/server`와 `packages/game-core`다. 게임 화면(지금 이름은 설계 훈련, 게임이 아니라 게이미피케이션 시나리오 퀴즈, ADR-0049)은 PWA 대신 서버의 MCP Apps 뷰로 만든다(ADR-0047).
 
 ```
 .                        # 워크스페이스 루트: package-lock.json(하나뿐), ESLint·Prettier 설정과 개발 의존성, 위임 스크립트, .env, docker-compose.yml, ops/, docs/
 ├── apps/server          # NestJS 서버(MCP·OAuth·튜터·예약 작업). 자기 package.json·tsconfig·nest-cli.json·vitest.config.ts·drizzle.config.ts
-└── packages/game-core   # 데이터 모델링 학습 게임의 시나리오 zod 스키마(schema.ts), 결과 규칙 엔진(engine.ts), 시나리오 구조 검사(check.ts), 손으로 쓴 시나리오(scenarios/)
+└── packages/game-core   # 데이터 모델링 설계 훈련의 시나리오 zod 스키마(schema.ts), 결과·판정 엔진(engine.ts), 시나리오 구조 검사(check.ts), 손으로 쓴 시나리오(scenarios/)
 ```
 
-`packages/game-core`는 서버와 브라우저(게임 화면) 양쪽에서 그대로 돌아야 해서 zod 말고는 import하지 않는다(ESLint가 검사, tsconfig에 Node·DOM 타입 없음). 엔진(`engine.ts`)은 화면에 묶여 들어가므로 타입만 import한다. 엔진은 `(시나리오, 결정 목록) → 턴 결과`인 순수 함수이고, 되돌리기는 결정 목록을 자르고 다시 계산하는 것이다. 구조 검사는 모든 선택 경로를 끝까지 돌려 결과 규칙이 빠진 턴, 선택지가 하나뿐인 단일 선택 턴, 대가가 드러나지 않는 결정적인 턴을 찾는다. 빌드는 tsc로 `dist/`(JS·타입 선언)를 만들고, `exports`는 사용자 정의 조건 `growth-assistant:source`면 TS 소스, 아니면 `dist`를 가리킨다(`.`, `./engine`, `./scenarios/*`). 서버의 개발 tsconfig와 vitest는 그 조건을 켜서 빌드 없이 소스를 쓰고, 서버 빌드(`tsconfig.build.json`)와 운영은 `dist`를 쓴다. 서버 `build`는 game-core 빌드 → `nest build` → 게임 화면에 엔진 넣기(`apps/server/scripts/inline-game-core.mjs`) 순서이고, 릴리스에는 `packages/game-core/{package.json,dist,scenarios}`도 들어간다(ADR-0048).
+`packages/game-core`는 서버와 브라우저(게임 화면) 양쪽에서 그대로 돌아야 해서 zod 말고는 import하지 않는다(ESLint가 검사, tsconfig에 Node·DOM 타입 없음). 엔진(`engine.ts`)은 화면에 묶여 들어가므로 타입만 import한다. 엔진은 `(시나리오, 결정 목록) → 턴 결과·판정(최선·낫배드·최악)`인 순수 함수이고, 되돌리기는 결정 목록을 자르고 다시 계산하는 것이다. 구조 검사는 모든 선택 경로를 끝까지 돌려 결과 규칙이 빠진 턴, 선택지가 하나뿐이거나 최선이 없는 단일 선택 턴을 찾는다. 빌드는 tsc로 `dist/`(JS·타입 선언)를 만들고, `exports`는 사용자 정의 조건 `growth-assistant:source`면 TS 소스, 아니면 `dist`를 가리킨다(`.`, `./engine`, `./scenarios/*`). 서버의 개발 tsconfig와 vitest는 그 조건을 켜서 빌드 없이 소스를 쓰고, 서버 빌드(`tsconfig.build.json`)와 운영은 `dist`를 쓴다. 서버 `build`는 game-core 빌드 → `nest build` → 게임 화면에 엔진 넣기(`apps/server/scripts/inline-game-core.mjs`) 순서이고, 릴리스에는 `packages/game-core/{package.json,dist,scenarios}`도 들어간다(ADR-0048).
 
 루트의 `npm run <명령>`은 서버 워크스페이스로 넘긴다(`typecheck`·`test`는 모든 워크스페이스). 린트와 형식 검사는 루트 설정 하나로 레포 전체를 본다. 서버 스크립트는 `apps/server`에서 실행되므로 `.env`는 `GROWTH_ENV_FILE`이 없으면 레포 루트의 `.env`를 읽는다.
 
@@ -35,7 +35,7 @@ npm workspaces 모노레포다(ADR-0046). 워크스페이스는 `apps/server`와
 
 ```
 apps/server/src/
-├── game                 # 데이터 모델링 학습 게임(ADR-0047): 채팅 카드·전체 화면 뷰(start_game, views/game.html), 화면 전용 도구(load_game·begin_game_run·save_game_run, 서버가 game-core로 다시 계산해 검증), 판 기록(game_run), 끝난 판 복기 자료(get_game_debrief)와 복기 진행 지침(prompts/)
+├── game                 # 데이터 모델링 설계 훈련(ADR-0047·0049): 채팅 카드·전체 화면 뷰(start_design_drill, views/game.html), 화면 전용 도구(load_design_drill·begin_design_drill·save_design_drill, 서버가 game-core로 다시 계산해 검증), 회차 기록(game_run, 처음 선택 first_picks), 처음 끝난 회차의 학습 기록(tutor/study), 설계 훈련 지침(prompts/)
 ├── core                 # 여러 기능 모듈이 공유하는 기반
 │   ├── auth             # OAuth 2.1 인가 서버(메타데이터, /authorize, 구글 로그인·동의 화면, /token)와 /mcp Bearer 검사 (HTTP 진입점, ADR-0035)
 │   ├── clock            # 현재 시각 포트 (테스트에서 고정)

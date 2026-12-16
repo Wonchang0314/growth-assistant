@@ -1,4 +1,12 @@
-import { playRun, type Decision, type Run, type Scenario } from '@growth-assistant/game-core';
+import {
+  judgeFirstPicks,
+  playRun,
+  type Decision,
+  type Grade,
+  type Option,
+  type Run,
+  type Scenario,
+} from '@growth-assistant/game-core';
 import { z } from 'zod';
 import { turnNumber } from './scenario.js';
 
@@ -38,7 +46,40 @@ function sameDecision(a: Decision, b: Decision | undefined): boolean {
   );
 }
 
-/** 턴마다 고른 선택지와 결과 문장. 복기와 대화 맥락에 쓰는 글이다. 결정적인 턴은 넣지 않는다. */
+export const GRADE_LABEL: Record<Grade, string> = { BEST: '최선', NOT_BAD: '낫배드', WORST: '최악' };
+
+/** 처음 선택 기준 턴별 등급 (예: "1턴 오픈 전날: 스키마 확정 · 낫배드"). */
+export function describeGrades(scenario: Scenario, firstPicks: readonly Decision[]): string {
+  return judgeFirstPicks(scenario, firstPicks)
+    .map((p) => `${turnNumber(scenario, p.turnId)}턴 ${titleOf(scenario, p.turnId)} · ${GRADE_LABEL[p.verdict.grade]}`)
+    .join('\n');
+}
+
+/**
+ * 최선이 아닌 처음 선택마다 고른 것과 그 이유. 학습 기록의 헷갈린 점이 되어 다음 복습 문제가 겨냥한다.
+ * 복수 선택 턴은 틀린 보기마다(넣지 않아도 되는데 넣음, 넣어야 하는데 빠뜨림) 하나씩이다.
+ */
+export function missedPoints(scenario: Scenario, firstPicks: readonly Decision[]): string[] {
+  return judgeFirstPicks(scenario, firstPicks).flatMap(({ turnId, optionIds, verdict }) => {
+    const turn = scenario.turns.find((t) => t.id === turnId);
+    if (turn?.kind !== 'decision' || verdict.grade === 'BEST') return [];
+    const head = `${turnNumber(scenario, turnId)}턴 ${turn.title}`;
+    const options: readonly Option[] = turn.decision.options;
+    if (turn.decision.mode === 'single') {
+      const chosen = options.find((o) => o.id === optionIds[0]);
+      return chosen ? [`${head}: "${chosen.label}"을 골랐다(${GRADE_LABEL[verdict.grade]}). ${chosen.why}`] : [];
+    }
+    return options
+      .filter((o) => verdict.wrong.includes(o.id))
+      .map((o) => `${head}: "${o.label}"을 ${optionIds.includes(o.id) ? '넣었다' : '넣지 않았다'}. ${o.why}`);
+  });
+}
+
+function titleOf(scenario: Scenario, turnId: string): string {
+  return scenario.turns.find((t) => t.id === turnId)?.title ?? turnId;
+}
+
+/** 턴마다 고른 선택지와 결과 문장. 대화 맥락에 쓰는 글이다. */
 export function describeTimeline(scenario: Scenario, decisions: readonly Decision[]): string {
   const run = replay(scenario, decisions);
   return run.results

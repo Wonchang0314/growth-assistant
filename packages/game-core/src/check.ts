@@ -1,16 +1,16 @@
 import { z } from 'zod';
 import { availableOptions, playRun } from './engine.js';
-import { scenarioSchema, type Condition, type Decision, type DecisionTurn, type Scenario } from './schema.js';
+import {
+  scenarioSchema,
+  type Condition,
+  type Decision,
+  type DecisionTurn,
+  type Option,
+  type Scenario,
+} from './schema.js';
 
 export type Issue = {
-  code:
-    | 'schema'
-    | 'duplicate-id'
-    | 'unknown-ref'
-    | 'too-few-options'
-    | 'uncovered-turn'
-    | 'decisive-without-effect'
-    | 'invalid-path';
+  code: 'schema' | 'duplicate-id' | 'unknown-ref' | 'too-few-options' | 'no-best' | 'uncovered-turn' | 'invalid-path';
   message: string;
 };
 
@@ -19,7 +19,7 @@ export type ValidateResult = { ok: true; scenario: Scenario } | { ok: false; iss
 /**
  * 시나리오를 파싱하고 구조를 검사한다. 실제 DB가 없으므로 이것이 시나리오 검증의 전부이고,
  * 떨어진 시나리오는 고치지 않고 버린다(게임 설계 문서 "생성과 검증").
- * 모든 선택 경로를 끝까지 돌려 본다: 결과 규칙이 없는 턴, 고를 것이 하나뿐인 단일 선택, 대가가 드러나지 않는 결정적인 턴.
+ * 모든 선택 경로를 끝까지 돌려 본다: 결과 규칙이 없는 턴, 고를 것이 하나뿐이거나 그 경로에서 최선이 없는 단일 선택(ADR-0049).
  */
 export function validateScenario(input: unknown): ValidateResult {
   const parsed = scenarioSchema.safeParse(input);
@@ -52,7 +52,7 @@ function checkRefs(scenario: Scenario): Issue[] {
     decisionTurns.flatMap((t) => t.decision.options.map((o) => o.id)),
   );
   duplicates(
-    '계기판',
+    '지표',
     scenario.metrics.map((m) => m.id),
   );
   duplicates(
@@ -75,15 +75,9 @@ function checkRefs(scenario: Scenario): Issue[] {
     }
   }
 
-  const decisionTurnIds = new Set(decisionTurns.map((t) => t.id));
-  for (const { turnId } of scenario.decisiveTurns)
-    if (!decisionTurnIds.has(turnId)) unknown('결정적인 턴(결정 턴이어야 한다)', turnId);
   const turnIds = new Set(scenario.turns.map((t) => t.id));
   for (const principle of scenario.principles)
     for (const turnId of principle.turnIds) if (!turnIds.has(turnId)) unknown(`원리 ${principle.id}`, turnId);
-  const principleIds = new Set(scenario.principles.map((p) => p.id));
-  for (const question of scenario.debrief)
-    for (const ref of question.principleIds) if (!principleIds.has(ref)) unknown(`복기 ${question.id}`, ref);
   return issues;
 }
 
@@ -100,17 +94,16 @@ function checkPaths(scenario: Scenario): Issue[] {
   const report = (key: string, issue: Issue) => {
     if (!issues.has(key)) issues.set(key, issue);
   };
-  // 결정적인 턴마다: 그 턴만 다른 경로들이 그 뒤 턴에서 다른 결과 문장을 내는가.
-  // 계기판은 비교하지 않는다. 효과가 있는 선택은 무엇이든 뒤 턴의 계기판 숫자를 바꾸기 때문이다.
-  const laterByRest = new Map(scenario.decisiveTurns.map((d) => [d.turnId, new Map<string, Set<string>>()]));
-
-  const onFewOptions = (turn: DecisionTurn) => {
-    report(`few:${turn.id}`, {
-      code: 'too-few-options',
-      message: `${turn.id}: 어떤 경로에서는 고를 수 있는 선택지가 2개보다 적다`,
-    });
+  const onSingle = (turn: DecisionTurn, available: readonly Option[]) => {
+    if (available.length < 2)
+      report(`few:${turn.id}`, {
+        code: 'too-few-options',
+        message: `${turn.id}: 어떤 경로에서는 고를 수 있는 선택지가 2개보다 적다`,
+      });
+    if (!available.some((o) => 'grade' in o && o.grade === 'BEST'))
+      report(`best:${turn.id}`, { code: 'no-best', message: `${turn.id}: 어떤 경로에서는 고를 수 있는 최선이 없다` });
   };
-  for (const path of allPaths(scenario, onFewOptions)) {
+  for (const path of allPaths(scenario, onSingle)) {
     const played = playRun(scenario, path);
     if (!played.ok) {
       report(`path:${played.turnId}`, { code: 'invalid-path', message: `${played.turnId}: ${played.reason}` });
@@ -123,26 +116,15 @@ function checkPaths(scenario: Scenario): Issue[] {
           code: 'uncovered-turn',
           message: `${result.turnId}: 결과 규칙이 하나도 맞지 않는 경로가 있다 (${JSON.stringify(path)})`,
         });
-    for (const [turnId, groups] of laterByRest) {
-      const rest = JSON.stringify(path.filter((d) => d.turnId !== turnId));
-      const later = JSON.stringify(
-        results.slice(results.findIndex((r) => r.turnId === turnId) + 1).map((r) => r.texts),
-      );
-      groups.set(rest, (groups.get(rest) ?? new Set()).add(later));
-    }
   }
-
-  for (const [turnId, groups] of laterByRest)
-    if (![...groups.values()].some((laters) => laters.size > 1))
-      report(`decisive:${turnId}`, {
-        code: 'decisive-without-effect',
-        message: `${turnId}: 이 턴의 선택을 바꿔도 그 뒤 결과가 달라지는 경로가 없다`,
-      });
   return [...issues.values()];
 }
 
 /** 고를 수 있는 모든 결정 목록. 복수 선택 턴은 고를 수 있는 선택지의 모든 부분집합을 돈다. */
-function* allPaths(scenario: Scenario, onFewOptions: (turn: DecisionTurn) => void): Generator<Decision[]> {
+function* allPaths(
+  scenario: Scenario,
+  onSingle: (turn: DecisionTurn, available: readonly Option[]) => void,
+): Generator<Decision[]> {
   const turns = scenario.turns.filter((t) => t.kind === 'decision');
 
   function* walk(index: number, picked: ReadonlySet<string>, path: Decision[]): Generator<Decision[]> {
@@ -151,8 +133,9 @@ function* allPaths(scenario: Scenario, onFewOptions: (turn: DecisionTurn) => voi
       yield path;
       return;
     }
-    const available = availableOptions(turn, picked).map((o) => o.id);
-    if (turn.decision.mode === 'single' && available.length < 2) onFewOptions(turn);
+    const shown = availableOptions(turn, picked);
+    if (turn.decision.mode === 'single') onSingle(turn, shown);
+    const available = shown.map((o) => o.id);
     const choices = turn.decision.mode === 'single' ? available.map((o) => [o]) : subsets(available);
     for (const optionIds of choices)
       yield* walk(index + 1, new Set([...picked, ...optionIds]), [...path, { turnId: turn.id, optionIds }]);
