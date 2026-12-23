@@ -206,3 +206,21 @@ Claude 앱에 커스텀 커넥터 `https://mcp.seok.app/mcp`를 붙여 확인한
 | 날짜 | 릴리스 | 클라이언트 | 카드·전체 화면 | 풀기·되돌리기 | 판정·시스템 상태 | 저장·학습 기록 | 발견한 문제 |
 |---|---|---|---|---|---|---|---|
 | | | Claude 아이폰 13 mini | | | | | |
+
+## 설계 선택 카드
+
+### 준비
+
+1. 배포한 뒤 커넥터의 도구 목록을 새로 받아 `ask_design_choice`가 보이는지 확인한다.
+2. 다른 저장소에서도 쓰려면 개발하는 Mac에 output style을 복사한다: `mkdir -p ~/.claude/output-styles && cp .claude/output-styles/design-learning.md ~/.claude/output-styles/`. 고친 뒤에는 다시 복사한다.
+3. 쓸 저장소에서 `/output-style design-learning`을 고르거나 설정에 `"outputStyle": "design-learning"`을 넣는다.
+4. 승인 창이 작업을 멈추면 `ask_design_choice`를 허용 목록에 넣는다.
+
+### 볼 것
+
+- 설계가 담긴 작업을 시켰을 때 따로 말하지 않아도 카드가 뜨고, 오타 수정 같은 작업에서는 뜨지 않는가
+- 카드가 뜬 뒤 Claude가 답을 기다리지 않고 작업을 계속하는가. 답한 뒤에도 구현 방향을 바꾸지 않는가
+- 카드보다 먼저 채팅이나 코드로 답이 드러나지 않는가
+- 보기를 누르면 등급·이유·핵심이 보이고, 대화를 다시 열어도 처음 고른 판정이 남는가
+- Paseo와 Claude Code 데스크톱에서 카드가 잘리지 않는가
+- 며칠 뒤 답한 비율: `SELECT count(*), count(picked) FROM design_choice;`

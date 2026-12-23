@@ -17,6 +17,7 @@
    - **학습 맥락 (#83, 아직 실사용 확인 전):** `get_learning_context`가 숙련도·다음 복습일과 약한 선수 개념(근본 원인 후보는 맨 앞)을 싣는다. 며칠 풀어 본 뒤 Claude가 "먼저 ○○를 아는지" 확인하는지 본다(`docs/manual-check.md` 3단계 "약점")
    - 회계 전환(ADR-0042) 배포 전 백업은 `~/growth-2026-11-27-before-0015.sql.gz`에 있다(운영 DB에 복원하면 0015·0016이 다시 지우므로 임시 컨테이너에 복원해 본다)
    - 이 세션의 Mac에는 Node 24가 없어 Node 26에서 `npm ci --engine-strict=false`로 검사를 돌렸다. Testcontainers는 colima 소켓(`DOCKER_HOST=unix://$HOME/.colima/default/docker.sock`, `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`)이 있어야 돌았다. 배포 스크립트는 Node 24만 받으므로 맥미니에서 다시 검사한다
+   - **설계 선택 카드 배포 (ADR-0050):** 마이그레이션 `0019_design_choice`가 있다. 배포 뒤 `docs/manual-check.md` "설계 선택 카드"로 확인하고 며칠 써 본다. 카드가 저절로 뜨고 방해되지 않으면 시각화 카드(explanatory)를, 이와 별개로 세션 종료 훅으로 문제 해결 경험 아카이빙을 만든다
 1. **설계 판단 학습 루프:** 문제 정의(`/fde-frame`)부터. 정한 것(설계 판단 중심, 4단계 루프, 커밋 계기와 걸러 내기)과 근거는 조사 문서에 있다. Notion 경험 카드(개발 경험 560장)를 다시 쓸지도 함께 따진다
    - **테스트가 없어진 것 (ADR-0042):** `CaseReviewService`, `StudyNoteService.searchExperiences`는 MCP 등록과 함께 테스트가 빠졌다. 수집을 다시 켜면 테스트도 되살린다
 2. **5단계 예약 작업 프로토타입 확인 ([ADR-0036](adr/0036-scheduled-jobs.md)):** 서버 쪽(스케줄러, 04:00 새벽 준비, 07:30·21:00 학습 알림)은 배포돼 매일 돈다(`scheduled_job`에 2026-11-26까지 기록, 아침 알림 `outreach.morning_alert`는 `on`). 다만 ntfy 전송은 지금 주석으로 꺼 두어 알림은 로그로만 남는다(커밋 `17bba7e`, `docs/ops.md`). 남은 것은 사용자 쪽 확인이다: Claude 앱 Cowork 예약 작업(매일 07:30, 원격 커넥터로 `get_review_set`)을 만들어 하루 시험하고, 알림과 이어 풀기가 되면 Cowork를 주로 쓴다. 안 되면 ntfy 전송을 다시 켠다. 프로토타입 확인은 모바일에서 아침 알림을 받고 복습을 풀어 채점 기록이 쌓이는 것. 결정 뒤 [조사 문서](research/2026-10-19-remote-and-scheduling.md)는 지운다

@@ -134,6 +134,13 @@
       "when": 1797396488863,
       "tag": "0018_game_run_first_picks",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798010549460,
+      "tag": "0019_design_choice",
+      "breakpoints": true
     }
   ]
 }

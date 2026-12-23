@@ -88,6 +88,8 @@ describe('McpAppModule (MCP 클라이언트로 도구 호출)', () => {
 
     // Notion 수집을 꺼서 수집·경험 카드·판단 사례 도구는 등록하지 않는다(ADR-0042).
     expect(names).toEqual([
+      'answer_design_choice',
+      'ask_design_choice',
       'begin_design_drill',
       'get_learning_context',
       'get_review_set',
@@ -131,6 +133,101 @@ describe('McpAppModule (MCP 클라이언트로 도구 호출)', () => {
       run: { id: runId, status: 'PLAYING', firstPicks: [{ turnId: 't1', optionIds: [] }] },
     });
     expect(rejected.isError).toBe(true);
+  });
+
+  describe('설계 선택 카드', () => {
+    const draft = {
+      project: 'demo',
+      situation: '주문을 저장한 뒤 알림을 보낸다.',
+      question: '알림 전송을 어디에 둘까?',
+      options: [
+        { text: '아웃박스에 남긴다', grade: 'BEST', why: '주문과 함께 커밋된다' },
+        { text: '트랜잭션 안에서 보낸다', grade: 'WORST', why: '롤백돼도 알림은 나간다' },
+        { text: '커밋 뒤 바로 보낸다', grade: 'NOT_BAD', why: '죽으면 알림을 잃는다' },
+      ],
+      point: '커밋과 외부 호출은 원자적으로 묶이지 않는다.',
+    };
+    const ask = (args: Record<string, unknown> = draft) =>
+      client.callTool({ name: 'ask_design_choice', arguments: args });
+    const answer = (args: { id: number; picked?: number }) =>
+      client.callTool({ name: 'answer_design_choice', arguments: args });
+
+    it('카드 화면을 달고 보기를 섞어 내되, 고르기 전에는 등급·이유·핵심을 주지 않는다', async () => {
+      const random = vi
+        .spyOn(Math, 'random')
+        .mockReturnValueOnce(0.9)
+        .mockReturnValueOnce(0.1)
+        .mockReturnValueOnce(0.5);
+      const { tools } = await client.listTools();
+      const uri = 'ui://growth-assistant/design-choice.html';
+      const view = await client.readResource({ uri });
+
+      const asked = await ask();
+      random.mockRestore();
+      const unanswered = await answer({ id: 1 });
+
+      expect(tools.find((t) => t.name === 'ask_design_choice')?._meta).toMatchObject({ ui: { resourceUri: uri } });
+      expect(tools.find((t) => t.name === 'answer_design_choice')?._meta).toMatchObject({
+        ui: { visibility: ['app'] },
+      });
+      expect(JSON.stringify(view.contents[0])).toContain('answer_design_choice');
+      expect(asked.structuredContent).toEqual({
+        id: 1,
+        project: 'demo',
+        situation: draft.situation,
+        question: draft.question,
+        options: ['트랜잭션 안에서 보낸다', '커밋 뒤 바로 보낸다', '아웃박스에 남긴다'],
+      });
+      expect(JSON.stringify(asked)).not.toContain('주문과 함께 커밋된다');
+      expect(unanswered.isError).toBeFalsy();
+      expect(unanswered.structuredContent).toBeUndefined();
+    });
+
+    it('고르면 보기마다 판정을 주고, 다시 골라도 처음 고른 것이 남는다', async () => {
+      await ask();
+
+      const first = await answer({ id: 1, picked: 2 });
+      const again = await answer({ id: 1, picked: 1 });
+      const reopened = await answer({ id: 1 });
+
+      const { verdict } = z
+        .object({
+          verdict: z.object({
+            picked: z.number(),
+            point: z.string(),
+            options: z.array(z.record(z.string(), z.string())),
+          }),
+        })
+        .parse(first.structuredContent);
+      expect(verdict.picked).toBe(2);
+      expect(verdict.point).toBe(draft.point);
+      expect(verdict.options).toHaveLength(3);
+      expect(verdict.options).toEqual(expect.arrayContaining(draft.options));
+      expect(again.structuredContent).toEqual(first.structuredContent);
+      expect(reopened.structuredContent).toEqual(first.structuredContent);
+    });
+
+    it('없는 보기를 고르면 저장하지 않고 오류를 돌려준다', async () => {
+      await ask();
+
+      const rejected = await answer({ id: 1, picked: 4 });
+      const state = await answer({ id: 1 });
+
+      expect(rejected.isError).toBe(true);
+      expect(state.structuredContent).toBeUndefined();
+    });
+
+    it('최선이 없거나, 모두 최선이거나, 글이 겹치는 보기는 저장하지 않는다', async () => {
+      const [best, worst] = draft.options;
+      const results = [
+        await ask({ ...draft, options: [worst, { ...best, grade: 'NOT_BAD' }] }),
+        await ask({ ...draft, options: [best, { ...worst, grade: 'BEST' }] }),
+        await ask({ ...draft, options: [best, { ...worst, text: best?.text }] }),
+      ];
+
+      expect(results.map((r) => r.isError)).toEqual([true, true, true]);
+      expect(await testDb.count('design_choice')).toBe(0);
+    });
   });
 
   it('get_review_set은 정답 없이 문제를 복습 카드(ui://)와 글로 내고, submit_answer가 채점해 다음 복습일을 알려 준다', async () => {

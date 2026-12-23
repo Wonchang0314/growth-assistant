@@ -8,6 +8,7 @@ import { IngestionModule } from './core/ingestion/ingestion.module.js';
 import { McpModule } from './core/mcp/mcp.module.js';
 import { GameModule } from './game/game.module.js';
 import { MCP_INSTRUCTIONS } from './mcp-instructions.js';
+import { ChoiceModule } from './tutor/choice/choice.module.js';
 import { QuizModule } from './tutor/quiz/quiz.module.js';
 import { StudyModule } from './tutor/study/study.module.js';
 
@@ -27,6 +28,7 @@ const { version } = z
     QuizModule,
     IngestionModule,
     GameModule,
+    ChoiceModule,
   ],
 })
 export class McpAppModule {}

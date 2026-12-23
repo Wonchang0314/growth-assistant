@@ -54,6 +54,7 @@ apps/server/src/
     ├── study            # 학습 맥락 조회·학습 기록 MCP 도구, 서버 instructions (경험 카드 검색 도구는 등록하지 않음, ADR-0042)
     ├── quiz             # 출제·검증, 복습 문제 고르기·채점·신고·약점 보고·출제 지침 MCP 도구, MCP Apps 복습 카드(오늘 문제 슬라이드, 문제마다 제출) (레이어 폴더와 출력 포트, ADR-0020·0029·0030·0031)
     ├── mastery          # 개념별 FSRS 복습 일정(ts-fsrs 어댑터), 숙련도(3단계)·약점, 근본 원인 후보
+    ├── choice           # 개발 작업 중 설계 갈림길에서 띄우는 객관식 카드(ask_design_choice, 화면 전용 answer_design_choice, 기록 design_choice). 숙련도·복습 일정에는 넣지 않는다(ADR-0050). 언제 부를지는 output style `.claude/output-styles/design-learning.md`가 정한다
     └── outreach         # 서버가 먼저 하는 일: 새벽 준비(04:00, 오늘 계획과 문제 미리 만들기), 학습 알림(07:30 아침·21:00 저녁, ntfy. 지금은 꺼 두어 로그만). 저녁 주제·주간 리포트는 6단계
 ```
 
