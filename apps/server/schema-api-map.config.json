@@ -1,0 +1,6 @@
+{
+  "entries": [
+    { "decorator": "McpTool", "kind": "tool", "method": "handle" },
+    { "decorator": "ScheduledJob", "kind": "job", "method": "run", "common": ["JobRunner.runIfDue"] }
+  ]
+}
